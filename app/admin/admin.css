@@ -1,0 +1,331 @@
+.dhAdmin {
+  background: #f5f5f3;
+  min-height: 100svh;
+  color: #222;
+  font:
+    15px/1.5 "Segoe UI",
+    Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+  --rose: #965b08;
+}
+.dhAdmin h1,
+.dhAdmin h2 {
+  font:
+    650 20px/1.3 "Segoe UI",
+    Arial,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.dhAdmin h1 {
+  font-size: 32px;
+  margin: 36px 0;
+}
+.dhAdmin p {
+  color: #686863;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.dhAdmin button,
+.dhNav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: #865209;
+  text-align: left;
+}
+.dhAdmin button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dhAdmin section,
+.dhSidebar,
+.staffGate form {
+  background: white;
+  border-radius: 17px;
+  padding: clamp(14px, 1.6vw, 28px);
+  min-width: 0;
+}
+.staffGate {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.staffGate form {
+  width: min(460px, 100%);
+  padding: clamp(22px, 5vw, 46px);
+}
+.staffGate h2,
+.dhSidebar h2 svg {
+  color: #b0740c;
+}
+.staffGate input,
+.staffGate button {
+  display: block;
+  width: 100%;
+  background: #f5f5f3;
+  border-radius: 10px;
+  padding: 14px;
+  margin: 6px 0 20px;
+  font-size: 16px;
+}
+.staffGate button {
+  background: #222;
+  color: white;
+  text-align: center;
+}
+.dhLayout,
+.dhBody,
+.dhStats,
+.dhGrid,
+.dhRight,
+.dhMini {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  align-content: start;
+}
+.dhLayout {
+  grid-template-columns: clamp(210px, 19vw, 290px) minmax(0, 1fr);
+  padding: 16px;
+}
+.dhSidebar {
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100svh - 32px);
+  min-height: calc(100svh - 32px);
+  overflow: auto;
+}
+.dhSidebar h2 {
+  font-size: 24px;
+}
+.dhSidebar label {
+  display: flex;
+  align-items: center;
+  border: 1px solid #eee;
+  border-radius: 32px;
+  padding: 11px;
+  gap: 8px;
+  margin: 32px 0 18px;
+}
+.dhSidebar input {
+  width: 100%;
+  font-size: 16px;
+}
+.dhNav button,
+.dhNav a {
+  color: #363630;
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 4px 0;
+}
+.dhNav .chosen,
+.dhNav button:hover,
+.dhReader:hover,
+.dhReader:has([aria-expanded="true"]) {
+  background: #fff6e6;
+}
+.dhIdentity {
+  margin-top: auto;
+  padding-top: 30px;
+}
+.dhSidebar form button {
+  color: #b62924;
+}
+.dhStats {
+  grid-template-columns: 1.4fr 1.4fr 1fr;
+}
+.dhStats section {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 204px;
+}
+.dhStats strong {
+  font-size: clamp(34px, 4vw, 54px);
+  font-weight: 500;
+}
+.dhStats strong svg {
+  color: green;
+  width: 28px;
+  height: 28px;
+}
+.dhGauge {
+  align-items: center;
+  text-align: center;
+}
+.dhGauge svg {
+  width: min(100%, 220px);
+  height: auto;
+  margin: auto;
+}
+.dhGauge path {
+  fill: none;
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+.dhGauge text {
+  font-size: 30px;
+}
+.dhGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dhHead,
+.dhReader button,
+.dhDetails form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dhHead {
+  flex-wrap: wrap;
+}
+.dhAdmin select {
+  background: white;
+  color: #555;
+  border: 0;
+  font: inherit;
+  min-height: 40px;
+}
+.dhReader {
+  margin: 6px -6px;
+  border-radius: 14px;
+}
+.dhReader button {
+  width: 100%;
+  padding: 12px 6px;
+  font-size: 14px;
+}
+.dhReader button b {
+  border-radius: 50%;
+  background: #eedcca;
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+}
+.dhReader:nth-child(odd) button b {
+  background: #d5ede9;
+}
+.dhReader span {
+  flex: 1;
+  min-width: 0;
+  color: #222;
+}
+.dhReader small {
+  display: block;
+  text-transform: capitalize;
+  color: #686863;
+  letter-spacing: 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+.dhDetails,
+.dhEvent {
+  padding: 10px;
+}
+.dhDetails form button {
+  justify-content: center;
+  border-radius: 8px;
+  background: white;
+}
+.dhChart {
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+}
+.dhMini {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.dhMini b {
+  font-size: 26px;
+  color: #865209;
+}
+@media (max-width: 1050px) {
+  .dhLayout {
+    grid-template-columns: 100%;
+  }
+  .dhSidebar {
+    position: static;
+    min-height: 0;
+    max-height: none;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .dhIdentity {
+    display: none;
+  }
+  .dhSidebar label,
+  .dhNav {
+    grid-column: 1/-1;
+    margin: 8px 0;
+  }
+  .dhSidebar form {
+    grid-area: 1/2;
+  }
+  .dhNav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .dhNav button,
+  .dhNav a {
+    width: auto;
+    padding: 8px;
+    margin: 0;
+  }
+}
+@media (max-width: 740px) {
+  .dhLayout,
+  .dhBody,
+  .dhRight,
+  .dhMini,
+  .dhStats,
+  .dhGrid {
+    gap: 10px;
+  }
+  .dhLayout {
+    padding: 10px;
+  }
+  .dhStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dhStats section {
+    min-height: 145px;
+  }
+  .dhGauge {
+    grid-column: 1/-1;
+  }
+  .dhGauge svg {
+    max-width: 155px;
+  }
+  .dhGrid {
+    grid-template-columns: 100%;
+  }
+  .dhAdmin h2 {
+    font-size: 17px;
+  }
+  .dhMini section {
+    padding: 9px;
+  }
+  .dhNav button,
+  .dhNav a {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .dhNav svg {
+    width: 16px;
+  }
+  .dhReader button {
+    gap: 6px;
+  }
+  .dhStats button {
+    font-size: 13px;
+  }
+}

@@ -1,0 +1,389 @@
+main.access {
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  display: grid;
+  grid-template-columns: 56.35% 1fr;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: white;
+  color: #13151d;
+  font:
+    16px/1.5 "Segoe UI",
+    Arial,
+    sans-serif;
+  --blue: #0964ef;
+}
+main.access.returning {
+  grid-template-columns: 1fr 56.35%;
+}
+.returning .credentials {
+  grid-area: 1/1;
+}
+.scene {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #e6e7e9;
+}
+.returning .scene {
+  background: #ededf0;
+}
+.photo {
+  position: absolute;
+}
+.scene blockquote {
+  position: absolute;
+  top: 15.5%;
+  left: 17.5%;
+  margin: 0;
+  font-size: min(3.7cqw, 3.3vh);
+  line-height: 1.35;
+  letter-spacing: -0.018em;
+}
+.returning blockquote {
+  left: 14.7%;
+}
+.scene strong,
+.access a {
+  color: var(--blue);
+  font-weight: 650;
+}
+.scene cite {
+  display: block;
+  font-size: 0.7em;
+  text-align: right;
+  font-style: normal;
+  margin-top: 0.3em;
+}
+.credentials {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 56px clamp(28px, 5vw, 100px);
+  min-width: 0;
+}
+.authbox {
+  min-width: 0;
+  width: min(100%, 404px);
+}
+.authbox h1 {
+  font:
+    650 32px/1.25 "Segoe UI",
+    Arial,
+    sans-serif;
+  letter-spacing: -0.025em;
+  margin: 0 0 40px;
+}
+.authbox form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+}
+.authfield {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.authfield svg {
+  position: absolute;
+  left: 18px;
+  width: 21px;
+  height: 21px;
+  color: #84899f;
+  pointer-events: none;
+}
+.authfield input,
+.providers button,
+.authsubmit {
+  width: 100%;
+  height: 47px;
+  border-radius: 7px;
+  border: 1px solid #d7dae1;
+  box-shadow: 0 1px 4px #181a310a;
+}
+.authfield input {
+  font-size: 16px;
+  padding: 0 14px 0 52px;
+}
+.authfield input::placeholder {
+  font-size: 14px;
+  color: #73798e;
+}
+.access :focus-visible {
+  outline: 2px solid var(--blue);
+}
+.authsubmit {
+  margin-top: 9px;
+  background: var(--blue);
+  color: white;
+  border: 0;
+  font-weight: 600;
+}
+.authsubmit:hover {
+  background: #064dc2;
+  color: white;
+}
+.forgot {
+  display: block;
+  text-align: right;
+  margin-top: 15px;
+  font-size: 15px;
+}
+.divide,
+.providers,
+.providers button {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.divide {
+  color: #767b8e;
+  margin: 28px 0 19px;
+  font-size: 14px;
+}
+.divide:before,
+.divide:after {
+  content: "";
+  height: 1px;
+  background: #e5e6eb;
+  flex: 1;
+}
+.providers button {
+  justify-content: center;
+  gap: 13px;
+  font-weight: 600;
+  cursor: not-allowed;
+  color: #505568;
+}
+.providers b {
+  font: 700 26px/26px Arial;
+  color: white;
+  background: #1877f2;
+  border-radius: 50%;
+  width: 26px;
+}
+.providers button:first-child b {
+  background: conic-gradient(
+    #4285f4 25%,
+    #34a853 0 45%,
+    #fbbc05 0 69%,
+    #ea4335 0
+  );
+  background-clip: text;
+  color: transparent;
+}
+.authbox p {
+  color: #696e80;
+  font-size: 16px;
+  margin: 12px 0 18px;
+}
+.authbox .availability {
+  font-size: 13px;
+  text-align: center;
+}
+.authbox .switch {
+  margin: 29px 0 0;
+}
+.switch a {
+  margin-left: 6px;
+}
+.authbox [role="alert"] {
+  color: #a62446;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  main.access,
+  main.access.returning {
+    grid-template-columns: 100%;
+    grid-template-rows: clamp(150px, 24svh, 206px) auto;
+    align-content: start;
+  }
+  .returning .credentials {
+    grid-area: auto;
+  }
+  .credentials {
+    padding: clamp(18px, 3.5svh, 32px) clamp(16px, 5vw, 36px)
+      calc(24px + env(safe-area-inset-bottom));
+  }
+  .authbox h1 {
+    font-size: 28px;
+    margin-bottom: 26px;
+  }
+  .providers {
+    gap: 10px;
+  }
+  .providers button {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .authbox .switch {
+    font-size: 15px;
+    margin-top: 20px;
+  }
+}
+@media (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  main.access,
+  main.access.returning {
+    grid-template-columns: 40% 60%;
+    grid-template-rows: auto;
+  }
+  .returning .credentials {
+    grid-area: 1/2;
+  }
+
+  .scene blockquote {
+    font-size: 4.8cqw;
+  }
+  .credentials {
+    padding: 24px;
+  }
+}
+
+/* Fit the 850 x 700 photo below the original caption without stretching the vase. */
+.access .scene {
+  container-type: size;
+}
+.joining .photo {
+  inset: auto auto 0 0;
+  width: min(100cqw, 85cqh);
+  height: auto;
+  aspect-ratio: 850 / 700;
+  background: url(/signup.png) left bottom / 177.882353% auto no-repeat;
+  mask-image:
+    linear-gradient(transparent, black 7%),
+    linear-gradient(to left, transparent, black 10%);
+  mask-composite: intersect;
+}
+.access .scene blockquote {
+  top: 15cqh;
+  left: 14%;
+  font-size: min(3.8cqw, 3.25cqh);
+  transform: none;
+}
+@media (max-width: 559.98px),
+  (max-width: 760px) and (orientation: portrait),
+  (max-width: 760px) and (min-height: 501px) {
+  .joining .photo {
+    width: min(52cqw, 121cqh);
+    mask-image:
+      linear-gradient(transparent, black 6%),
+      linear-gradient(to left, transparent 5%, black 36%);
+  }
+  .joining .scene blockquote {
+    top: 50%;
+    left: 37%;
+    width: 60%;
+    transform: translateY(-50%);
+    font-size: clamp(14px, 4.25cqw, 22px);
+  }
+}
+
+/* The right-hand 850 x 700 region contains the desk and chair.
+   Keep the original bottom edge even when the panel is wider than the image. */
+.returning .photo {
+  inset: auto auto 0 50%;
+  transform: translateX(-50%);
+  width: min(100cqw, 85cqh);
+  aspect-ratio: 850 / 700;
+  background: url(/login.jpg) right bottom / 177.882353% auto no-repeat;
+  mask-image:
+    linear-gradient(transparent, black 8%),
+    linear-gradient(to right, transparent, black 9% 91%, transparent);
+  mask-composite: intersect;
+}
+@media (max-width: 559.98px),
+  (max-width: 760px) and (orientation: portrait),
+  (max-width: 760px) and (min-height: 501px) {
+  .returning .photo {
+    inset: auto 0 0 auto;
+    transform: none;
+    width: min(51cqw, 121cqh);
+    mask-image:
+      linear-gradient(transparent, black 7%),
+      linear-gradient(to right, transparent 6%, black 31%);
+  }
+  .returning .scene blockquote {
+    top: 50%;
+    left: 5%;
+    width: 54%;
+    transform: translateY(-50%);
+    font-size: clamp(14px, 4.1cqw, 22px);
+  }
+}
+@media (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  .access .scene {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+  }
+}
+
+/* Keep fields and account links reachable in short or keyboard-resized viewports. */
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+  .access .credentials {
+    padding-left: max(5vw, env(safe-area-inset-left));
+    padding-right: max(5vw, env(safe-area-inset-right));
+  }
+  .access .authfield input {
+    min-width: 0;
+    scroll-margin-block: 24px 96px;
+  }
+  .access .forgot,
+  .access .switch a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .access .forgot {
+    width: 100%;
+    justify-content: flex-end;
+    margin-top: 4px;
+  }
+  .access .authbox .switch {
+    margin: 8px 0 0;
+  }
+  .access .divide {
+    margin: 16px 0 12px;
+  }
+  .access .forgot + .divide {
+    margin-top: 2px;
+  }
+  .access .providers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .access .availability {
+    margin: 10px 0 0;
+  }
+  .access .authbox form {
+    gap: 12px;
+  }
+  .access .authsubmit {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 359px) {
+  .access .authbox h1 {
+    margin-bottom: 18px;
+    font-size: 25px;
+  }
+  .access .providers button {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .access .switch {
+    font-size: 14px;
+  }
+  .access .authfield input {
+    padding-left: 43px;
+  }
+  .access .authfield svg {
+    left: 13px;
+  }
+}
+@media (max-width: 299px) {
+  .access .providers {
+    grid-template-columns: 1fr;
+  }
+}

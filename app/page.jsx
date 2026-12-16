@@ -1,0 +1,157 @@
+import "./access.css";
+import { cookies } from "next/headers";
+import { user } from "./storage.mjs";
+import { edition } from "./accounts.mjs";
+import Planner from "./Planner.jsx";
+import book from "./book.json";
+export default async function Page({ searchParams }) {
+  const member = await user((await cookies()).get("dh_session")?.value);
+  const q = await searchParams;
+  if (member)
+    return (
+      <Planner
+        member={{ ...member }}
+        showPlans={!!q.plans}
+        book={edition(book, member.plan)}
+      />
+    );
+  const reset = !!q.reset,
+    login = !!q.login && !reset;
+  const title = reset ? "Reset password" : login ? "Log In" : "Sign Up";
+  return (
+    <main className={"access " + (login || reset ? "returning" : "joining")}>
+      <section className="scene">
+        <div className="photo" aria-hidden="true" />
+        <blockquote>
+          {login || reset
+            ? "Return to your plans,"
+            : "Give your dreams a place"}
+          <br />
+          <strong>
+            {login || reset
+              ? "your prayers and your progress."
+              : "to grow, one day at a time."}
+          </strong>
+          <cite>– Dear Her, 2027</cite>
+        </blockquote>
+      </section>
+      <section className="credentials">
+        <div className="authbox">
+          <h1>{title}</h1>
+          {reset && (
+            <p>
+              Ask the Dear Her team for a one-time recovery code. It expires
+              after 15 minutes.
+            </p>
+          )}
+          {q.updated && (
+            <p role="status">
+              Password updated. Log in to return to your planner.
+            </p>
+          )}
+          <form method="post" action="/account">
+            <input
+              type="hidden"
+              name="mode"
+              value={reset ? "reset" : login ? "login" : "signup"}
+            />
+            {[
+              reset
+                ? ["code", "Recovery code", "text", "one-time-code"]
+                : ["email", "Your email", "email", "email"],
+              [
+                "password",
+                login ? "Password" : "Password (10+ characters)",
+                "password",
+                login ? "current-password" : "new-password",
+              ],
+              ...(!login
+                ? [["confirm", "Repeat password", "password", "new-password"]]
+                : []),
+            ].map(([name, label, type, auto]) => (
+              <label key={name} className="authfield">
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                >
+                  {type === "email" ? (
+                    <>
+                      <rect x="2" y="4" width="20" height="16" rx="2" />
+                      <path d="m2 5 10 8 10-8" />
+                    </>
+                  ) : (
+                    <>
+                      <circle cx="8" cy="16" r="6" />
+                      <path d="M12 12 22 2m-5 5 4 4m-1-7 3 3" />
+                    </>
+                  )}
+                </svg>
+                <input
+                  required
+                  aria-label={label}
+                  placeholder={label}
+                  type={type}
+                  name={name}
+                  autoComplete={auto}
+                  minLength={type === "password" ? 10 : 1}
+                  maxLength={type === "email" ? 254 : 128}
+                />
+              </label>
+            ))}
+            {q.error && (
+              <p role="alert">
+                {q.error === "mismatch"
+                  ? "Passwords do not match. Please repeat your password."
+                  : q.error === "limited"
+                    ? "Too many attempts. Try again in 15 minutes."
+                    : reset
+                      ? "Check your recovery code or request a new one."
+                      : login
+                        ? "Check your email and password and try again."
+                        : "Unable to register. Check your details or log in if you already have an account."}
+              </p>
+            )}
+            <button className="authsubmit">
+              {login || reset ? title : "Create free account"}
+            </button>
+          </form>
+          {login && (
+            <a className="forgot" href="/?reset=1">
+              Forgot password?
+            </a>
+          )}
+          {!reset && (
+            <>
+              <div className="divide">or</div>
+              <div className="providers">
+                <button disabled>
+                  <b>G</b>Google
+                </button>
+                <button disabled>
+                  <b>f</b>Facebook
+                </button>
+              </div>
+              <p className="availability">
+                Social sign-in is unavailable. Please use email.
+              </p>
+            </>
+          )}
+          <p className="switch">
+            {reset
+              ? "Remember your password?"
+              : login
+                ? "New to Dear Her?"
+                : "Already a member?"}{" "}
+            <a href={login ? "/" : "/?login=1"}>
+              {login ? "Sign Up" : "Log In"}
+            </a>
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}

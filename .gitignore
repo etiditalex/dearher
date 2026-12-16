@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.env*
+.dearher/
+*.log
+source.pptx
+*.pptx
+_pptx_extract/
+page_inventory.txt
+figma-ebook-state.json
+figma-ebook-plugin/
+

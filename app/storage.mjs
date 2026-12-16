@@ -1,0 +1,196 @@
+import * as local from "./accounts.mjs";
+import {
+  createHash,
+  randomBytes,
+  randomUUID,
+  scrypt,
+  timingSafeEqual,
+} from "node:crypto";
+import { promisify } from "node:util";
+export const cloud = () => process.env.DEARHER_STORAGE === "supabase";
+const hash = (v) => createHash("sha256").update(v).digest("hex");
+const rand = () => randomBytes(32).toString("hex");
+const derive = (p, s) =>
+  promisify(scrypt)(p, s, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 });
+export async function api(
+  path,
+  method = "GET",
+  body,
+  prefer = "return=minimal",
+) {
+  const url = process.env.SUPABASE_URL,
+    key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url?.startsWith("https://") || !key)
+    throw Error("Supabase server configuration missing");
+  const r = await fetch(url.replace(/\/$/, "") + "/rest/v1/" + path, {
+    method,
+    headers: {
+      apikey: key,
+      ...(key.startsWith("sb_secret_")
+        ? {}
+        : { Authorization: "Bearer " + key }),
+      "Content-Type": "application/json",
+      Prefer: prefer,
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!r.ok) throw Error("Database request failed " + r.status);
+  const raw = await r.text();
+  return raw ? JSON.parse(raw) : null;
+}
+export async function attempt(k) {
+  if (cloud()) return api("rpc/dh_attempt", "POST", { k });
+  const d = local.db();
+  d.prepare("DELETE FROM attempts WHERE until<=?").run(Date.now());
+  return d
+    .prepare(
+      "INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(email) DO UPDATE SET num=num+1 RETURNING num",
+    )
+    .get(k, Date.now() + 900000).num;
+}
+export async function user(token) {
+  if (!cloud()) return local.user(token);
+  if (!token) return null;
+  const [row] = await api(
+    "dh_sessions?select=expires,dh_users(id,name,email,plan)&token=eq." +
+      hash(token) +
+      "&expires=gt." +
+      Date.now(),
+  );
+  return row?.dh_users ? { ...row.dh_users, expires: row.expires } : null;
+}
+export async function logout(t) {
+  if (!cloud()) return local.logout(t);
+  if (t) await api("dh_sessions?token=eq." + hash(t), "DELETE");
+}
+export async function request(t) {
+  if (!cloud()) return local.request(t);
+  const u = await user(t);
+  if (u)
+    await api("dh_users?id=eq." + u.id + "&plan=eq.free", "PATCH", {
+      plan: "pending",
+    });
+}
+export async function auth(mode, email, password, name) {
+  email = email.trim().toLowerCase();
+  if (!cloud()) return local.auth(mode, email, password, name);
+  if (
+    !["signup", "login"].includes(mode) ||
+    !/^\S+@[^\s@]+\.\S+$/.test(email) ||
+    email.length > 254 ||
+    password.length < 10 ||
+    password.length > 128
+  )
+    return null;
+  const k = hash(email);
+  if ((await attempt(k)) > 10) return "limited";
+  const [row] = await api(
+    "dh_users?select=id,salt,password&email=eq." + encodeURIComponent(email),
+  );
+  const salt = row?.salt || rand(),
+    digest = await derive(password, salt);
+  let id = row?.id;
+  if (mode === "signup") {
+    if (row) return null;
+    id = randomUUID();
+    const rows = await api(
+      "dh_users?on_conflict=email&select=id",
+      "POST",
+      { id, email, name, password: digest.toString("hex"), salt },
+      "resolution=ignore-duplicates,return=representation",
+    );
+    if (!rows?.length) return null;
+  } else if (!row || !timingSafeEqual(Buffer.from(row.password, "hex"), digest))
+    return null;
+  await api("dh_attempts?email=eq." + k, "DELETE");
+  const t = rand();
+  await api("dh_sessions", "POST", {
+    uid: id,
+    token: hash(t),
+    expires: Date.now() + 604800000,
+  });
+  return t;
+}
+export async function recoveryCode(email) {
+  if (!cloud()) return local.recoveryCode(email);
+  const [row] = await api(
+    "dh_users?select=id&email=eq." +
+      encodeURIComponent(email.trim().toLowerCase()),
+  );
+  if (!row) throw Error("Unknown reader");
+  const code = rand();
+  await api(
+    "dh_recovery",
+    "POST",
+    { uid: row.id, digest: hash(code), expires: Date.now() + 900000 },
+    "resolution=merge-duplicates",
+  );
+  return code;
+}
+export async function resetPassword(code, password) {
+  if (!cloud()) return local.resetPassword(code, password);
+  if (password.length < 10 || password.length > 128) return false;
+  const salt = rand();
+  return api("rpc/dh_reset", "POST", {
+    code_hash: hash(code.trim()),
+    new_salt: salt,
+    new_hash: (await derive(password, salt)).toString("hex"),
+  });
+}
+export async function overview() {
+  if (!cloud())
+    return {
+      members: local
+        .db()
+        .prepare(
+          "SELECT id,email,name,plan,joined FROM users ORDER BY joined DESC,rowid DESC",
+        )
+        .all(),
+      events: local
+        .db()
+        .prepare("SELECT * FROM events ORDER BY at DESC LIMIT 100")
+        .all(),
+    };
+  const members = [];
+  for (;;) {
+    const rows = await api(
+      "dh_users?select=id,email,name,plan,joined&order=joined.desc.nullslast,id&limit=500&offset=" +
+        members.length,
+    );
+    if (!rows.length) break;
+    members.push(...rows);
+  }
+  return {
+    members,
+    events: await api(
+      "dh_events?select=actor,member,action,at&order=at.desc&limit=100",
+    ),
+  };
+}
+export async function review(id, decision, staff) {
+  if (!["free", "premium"].includes(decision)) return false;
+  if (cloud())
+    return api("rpc/dh_review", "POST", { member_id: id, decision, staff });
+  const d = local.db();
+  d.exec("BEGIN IMMEDIATE");
+  try {
+    const changed = d
+      .prepare("UPDATE users SET plan=? WHERE id=? AND plan='pending'")
+      .run(decision, id).changes;
+    if (changed)
+      d.prepare("INSERT INTO events VALUES(?,?,?,?)").run(
+        staff,
+        id,
+        decision === "premium" ? "Approved" : "Declined",
+        Date.now(),
+      );
+    d.exec("COMMIT");
+    return !!changed;
+  } catch (e) {
+    d.exec("ROLLBACK");
+    throw e;
+  }
+}
