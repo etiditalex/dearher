@@ -23,12 +23,14 @@ async function run() {
       .replace("useState([0, 0])", "useState(route(global.previewHash))")
       .replace("useState({})", 'useState({"1-0":"AlexandriaLongAccountName"})'),
   );
+  const Landing = component("Landing.jsx",s=>s.replace('import "./landing.css";',''))
   const Gate = component("page.jsx", (s) =>
     s
       .slice(s.indexOf("export default"))
       .replace(/const member = .*?;/, "const member=null;"),
   );
   const views = {reset:render(await Gate({searchParams:{reset:1}}))};
+  views.landing = render(React.createElement(Landing))
   for (let i = 0; i < 69; i++) {
     global.previewHash = "#" + i + "/0";
     const html = render(
@@ -46,7 +48,7 @@ async function run() {
   }
   for (let login of [false, true])
     views[login ? "login" : "signup"] = render(
-      await Gate({ searchParams: { login } }),
+      await Gate({ searchParams: { login, signup: !login } }),
     );
   for (let plan of ["free", "pending", "premium"])
     views[plan] = render(
@@ -59,7 +61,7 @@ async function run() {
   const html = `<!doctype html><title>Dear Her viewport checks</title><pre id="out">Testing</pre><iframe style="border:0"></iframe><script>
  const views=${JSON.stringify(views).replaceAll("</script", "<\\/script")};
  const frame=document.querySelector('iframe'),doc=frame.contentDocument;
- doc.open();doc.write('<!doctype html><style>'+${JSON.stringify(fs.readFileSync("app/style.css", "utf8")+fs.readFileSync("app/access.css","utf8"))}+'</style><body>');doc.close();
+ doc.open();doc.write('<!doctype html><style>'+${JSON.stringify(fs.readFileSync("app/style.css", "utf8")+fs.readFileSync("app/access.css","utf8")+fs.readFileSync("app/landing.css","utf8"))}+'</style><body>');doc.close();
  const errors=[];let count=0;
  for(const [w,h] of [[320,568],[375,812],[390,844],[430,932],[667,375],[768,1024],[820,1180],[1024,768],[1051,800],[1280,720],[1440,900],[1920,1080]]){
  frame.width=w;frame.height=h;
@@ -73,7 +75,7 @@ async function run() {
  </script>`;
   fs.writeFileSync(
     ".next/viewport-check.html",
-    html.replaceAll('="/image', '="../public/image'),
+    html.replaceAll('/landing/','../public/landing/').replaceAll('="/image', '="../public/image'),
   );
   console.log(Object.keys(views).length, "views rendered");
 }

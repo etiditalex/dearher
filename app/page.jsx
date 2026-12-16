@@ -1,3 +1,4 @@
+import Landing from "./Landing.jsx";
 import "./access.css";
 import { cookies } from "next/headers";
 import { user } from "./storage.mjs";
@@ -15,6 +16,7 @@ export default async function Page({ searchParams }) {
         book={edition(book, member.plan)}
       />
     );
+  if (!q.signup && !q.login && !q.reset && !q.error) return <Landing />;
   const reset = !!q.reset,
     login = !!q.login && !reset;
   const title = reset ? "Reset password" : login ? "Log In" : "Sign Up";
@@ -37,6 +39,9 @@ export default async function Page({ searchParams }) {
       </section>
       <section className="credentials">
         <div className="authbox">
+          <a className="backHome" href="/">
+            ← Dear Her
+          </a>
           <h1>{title}</h1>
           {reset && (
             <p>
@@ -146,7 +151,7 @@ export default async function Page({ searchParams }) {
               : login
                 ? "New to Dear Her?"
                 : "Already a member?"}{" "}
-            <a href={login ? "/" : "/?login=1"}>
+            <a href={login ? "/?signup=1" : "/?login=1"}>
               {login ? "Sign Up" : "Log In"}
             </a>
           </p>

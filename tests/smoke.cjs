@@ -12,7 +12,7 @@ const assert = require("node:assert/strict");
 async function call(
   mode,
   cookie = "",
-  expected = "Create free account",
+  expected = "Inside your planner",
   path = "",
   status = 0,
 ) {
@@ -59,6 +59,15 @@ async function call(
   if (!mode && !status) {
     assert.ok(html.includes(expected), expected);
     assert.equal(html.includes("My financial action plan"), false);
+    if (expected === "Inside your planner") {
+      assert.ok(
+        html.includes('href="/?signup=1"') && html.includes('href="/?login=1"'),
+      );
+      assert.ok(!html.includes("Plan my week"));
+      const photos = html.match(/<img[^>]+src="\/landing\/\d.jpg"/g) || [];
+      assert.equal(photos.length, 7);
+      assert.equal(new Set(photos.map((x) => x.slice(-6))).size, 7);
+    }
     if (expected === "Create free account")
       assert.equal(html.includes("Plan my week"), false);
   }
@@ -76,6 +85,8 @@ const timeout = setTimeout(() => process.exit(1), 30000);
 (async () => {
   await app.prepare();
   await call();
+  await call("", "", "Create free account", "/?signup=1");
+  await call("", "", "Log In", "/?login=1");
   let cookie = await call("signup");
   await call("", cookie, "Plan my week");
   await call("upgrade", cookie);
