@@ -43,7 +43,7 @@ else if (cmd === "approve" && email) {
   const { db } = await import("./app/accounts.mjs");
   const rows = db()
     .prepare(
-      "select id,email,name,plan,joined,salt,lower(hex(password)) as password from users",
+      "select id,email,name,plan,joined,google_sub,salt,lower(hex(password)) as password from users",
     )
     .all();
   for (const row of rows)

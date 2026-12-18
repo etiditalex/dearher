@@ -29,6 +29,16 @@ export function db() {
   d.exec(
     "CREATE TABLE IF NOT EXISTS events(actor TEXT,member TEXT,action TEXT,at INTEGER); CREATE TABLE IF NOT EXISTS staff_sessions(token TEXT PRIMARY KEY,expires INTEGER)",
   );
+  if (
+    !d
+      .prepare("PRAGMA table_info(users)")
+      .all()
+      .some((c) => c.name === "google_sub")
+  )
+    d.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
+  d.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS google_subject ON users(google_sub)",
+  );
   connection = d;
   return d;
 }

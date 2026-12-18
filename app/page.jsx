@@ -1,3 +1,4 @@
+import GoogleAccess from "./GoogleAccess.jsx";
 import Landing from "./Landing.jsx";
 import "./access.css";
 import { cookies } from "next/headers";
@@ -7,10 +8,12 @@ import Planner from "./Planner.jsx";
 import book from "./book.json";
 export default async function Page({ searchParams }) {
   const member = await user((await cookies()).get("dh_session")?.value);
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const q = await searchParams;
   if (member)
     return (
       <Planner
+        googleLink={clientId ? <GoogleAccess clientId={clientId} link /> : null}
         member={{ ...member }}
         showPlans={!!q.plans}
         book={edition(book, member.plan)}
@@ -129,20 +132,14 @@ export default async function Page({ searchParams }) {
               Forgot password?
             </a>
           )}
-          {!reset && (
+          {!reset && clientId && (
             <>
+              {" "}
               <div className="divide">or</div>
-              <div className="providers">
-                <button disabled>
-                  <b>G</b>Google
-                </button>
-                <button disabled>
-                  <b>f</b>Facebook
-                </button>
-              </div>
-              <p className="availability">
-                Social sign-in is unavailable. Please use email.
-              </p>
+              <GoogleAccess
+                clientId={clientId}
+                signedOut={!!q.signedout || !!q.error}
+              />
             </>
           )}
           <p className="switch">

@@ -194,3 +194,84 @@ export async function review(id, decision, staff) {
     throw e;
   }
 }
+export async function googleReader({ sub, email, name }, member = null) {
+  const remote = cloud(),
+    db = remote ? null : local.db();
+  async function find(field, value) {
+    if (remote)
+      return (
+        await api(
+          "dh_users?select=id,google_sub&" +
+            field +
+            "=eq." +
+            encodeURIComponent(value),
+        )
+      )[0];
+    return db
+      .prepare("SELECT id,google_sub FROM users WHERE " + field + "=?")
+      .get(value);
+  }
+  let row = await find("google_sub", sub);
+  if (member) {
+    if (member.email !== email || (row && row.id !== member.id)) return null;
+    if (!row) {
+      if (remote) {
+        const result = await api(
+          "dh_users?id=eq." + member.id + "&google_sub=is.null",
+          "PATCH",
+          { google_sub: sub },
+          "return=representation",
+        );
+        if (!result.length) return null;
+      } else if (
+        !db
+          .prepare(
+            "UPDATE users SET google_sub=? WHERE id=? AND google_sub IS NULL",
+          )
+          .run(sub, member.id).changes
+      )
+        return null;
+    }
+    return { linked: true };
+  }
+  const created = !row;
+  if (!row) {
+    if (await find("email", email)) return null;
+    // A random digest cannot be used as a password. Readers can set one via recovery.
+    const id = randomUUID(),
+      salt = rand(),
+      password = randomBytes(64),
+      joined = Date.now();
+    if (remote)
+      await api("dh_users", "POST", {
+        id,
+        email,
+        name,
+        salt,
+        password: password.toString("hex"),
+        joined,
+        google_sub: sub,
+        plan: "free",
+      });
+    else
+      db.prepare(
+        "INSERT INTO users(id,email,name,salt,password,joined,google_sub) VALUES(?,?,?,?,?,?,?)",
+      ).run(id, email, name, salt, password, joined, sub);
+    row = { id };
+  }
+  const token = rand(),
+    expires = Date.now() + 604800000;
+  if (remote)
+    await api("dh_sessions", "POST", {
+      token: hash(token),
+      uid: row.id,
+      expires,
+    });
+  else
+    db.prepare("INSERT INTO sessions(token,uid,expires) VALUES(?,?,?)").run(
+      hash(token),
+      row.id,
+      expires,
+    );
+  return { token, created };
+}

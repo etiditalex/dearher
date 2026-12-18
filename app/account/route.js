@@ -22,7 +22,7 @@ export async function POST(req) {
   }
   if (mode === "logout") {
     await logout(old);
-    const res = redirect("/?login=1");
+    const res = redirect("/?login=1&signedout=1");
     res.cookies.delete("dh_session");
     return res;
   }

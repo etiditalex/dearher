@@ -97,7 +97,7 @@ function Sketch({ id, data, save }) {
     </section>
   );
 }
-export default function Planner({ book, member, showPlans }) {
+export default function Planner({ book, member, showPlans, googleLink }) {
   const [open, toggle] = useState(false);
   const menuButton = useRef(null);
   const drawer = useRef(null);
@@ -379,6 +379,7 @@ export default function Planner({ book, member, showPlans }) {
                 ? "Your free edition is still available while the owner reviews your request. Refresh after approval."
                 : member.email}
             </p>
+{plans && googleLink}
             <div className="split">
               <section className="paper">
                 <h3>Free</h3>
