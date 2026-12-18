@@ -93,7 +93,7 @@
   color: white;
   transform: translateY(-2px);
 }
-.topline .join {
+.welcome .topline .join {
   justify-self: end;
   padding: 8px 20px;
   font-size: 16px;
@@ -108,7 +108,7 @@
 .welcome h1 {
   font-size: clamp(46px, 6.9vw, 68px);
 }
-.introRow p {
+.welcome .introRow p {
   font-size: clamp(18px, 2vw, 20px);
   margin: 23px 0 32px;
   max-width: 34ch;
@@ -174,7 +174,7 @@
   display: grid;
   place-items: center;
 }
-.prompts img {
+.welcome .prompts img {
   position: absolute;
   top: -30%;
   left: 22%;
@@ -182,7 +182,7 @@
   aspect-ratio: 1;
   border-radius: 50%;
 }
-.prompts p {
+.welcome .prompts p {
   width: 74%;
   padding-top: 16%;
   text-wrap: balance;
@@ -227,7 +227,7 @@
 .offer {
   padding: 56px 0 72px;
 }
-.offer p {
+.welcome .offer p {
   font-size: 16px;
   margin: 16px auto 0;
   color: #43605e;
@@ -322,79 +322,198 @@
     width: 98%;
   }
 }
-@media (max-width: 680px) {
+/* Allow the page to grow with larger text and keep controls clear of screen edges. */
+@media (max-width: 900px) {
+  .welcome {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    padding-inline: env(safe-area-inset-left, 0px)
+      env(safe-area-inset-right, 0px);
+    overflow-wrap: anywhere;
+  }
   .welcome .topline {
-    min-height: 74px;
+    min-height: 72px;
+    padding-block: 10px;
+    grid-template-columns: minmax(48px, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
   }
-  .topline .join {
-    padding: 8px 13px;
-    font-size: 15px;
-    min-height: 44px;
+  .welcome .topline b {
+    font-size: clamp(18px, 5.2vw, 24px);
   }
-  .mark i {
+  .welcome .mark {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .welcome .mark i {
     width: 16px;
     height: 21px;
   }
-  .introRow {
-    grid-template-columns: 100%;
-    gap: 38px;
-    padding-top: 38px;
+  .welcome .join {
+    min-height: 50px;
+    font-size: 1.0625rem;
+  }
+  .welcome .topline .join {
+    min-height: 48px;
+    padding: 8px clamp(12px, 4vw, 20px);
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .welcome section {
+    padding-top: clamp(40px, 10vw, 64px);
+  }
+  .welcome h2 {
+    font-size: clamp(25px, 7vw, 34px);
+    text-wrap: balance;
+  }
+  .welcome .features,
+  .welcome .gallery {
+    margin-top: 26px;
+  }
+  .welcome .features > div > div {
+    width: 52px;
+    height: 56px;
+    margin-bottom: 14px;
+  }
+  .welcome .features svg {
+    width: 27px;
+    height: 27px;
+  }
+  .welcome h3 {
+    font-size: 1rem;
+  }
+  .welcome .offer {
+    padding: 36px 0 44px;
+  }
+  .welcome .offer p {
+    max-width: 40ch;
+    line-height: 1.55;
+  }
+  .welcome footer {
+    padding: 32px 0 calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .welcome footer .wrap {
+    gap: 24px 16px;
+    padding-bottom: 16px;
+  }
+  .welcome footer a,
+  .welcome summary {
+    min-height: 48px;
+    padding-block: 12px;
+  }
+  .welcome footer strong {
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 680px) {
+  .welcome .wrap {
+    max-width: 500px;
+  }
+  .welcome .introRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-top: clamp(14px, 5vw, 30px);
+    text-align: center;
   }
   .welcome h1 {
-    font-size: clamp(40px, 12vw, 66px);
+    font-size: clamp(36px, 12.5vw, 58px);
+    line-height: 1.04;
   }
-  .introRow p {
-    margin: 18px 0 24px;
+  .welcome .introRow p {
+    font-size: 1.0625rem;
+    margin: 16px auto 20px;
+    max-width: 36ch;
   }
-  .still {
-    width: 88%;
-    max-width: 380px;
-    justify-self: center;
+  .welcome main .join {
+    width: min(100%, 320px);
   }
-  .features {
-    grid-template-columns: 1fr 1fr;
-    gap: 32px 14px;
+  .welcome .still img {
+    border-radius: 20px;
+    aspect-ratio: 1.12;
   }
-  .offer p {
-    font-size: 15px;
+  .welcome .features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 12px;
   }
-  .prompts {
-    grid-template-columns: 100%;
-    gap: 113px;
-    margin-top: 113px;
+  .welcome .prompts {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 22px;
+    gap: 12px;
   }
-  .prompts > div {
-    width: 75%;
-    max-width: 250px;
+  .welcome .prompts > div {
+    width: 100%;
+    max-width: none;
+    aspect-ratio: auto;
+    grid-template-columns: clamp(72px, 21vw, 100px) minmax(0, 1fr);
+    gap: 16px;
+    padding: 12px 16px 12px 12px;
+    border-radius: 20px;
+    text-align: left;
   }
-  .prompts p {
-    font-size: clamp(16px, 5vw, 20px);
+  .welcome .prompts img {
+    position: static;
+    width: 100%;
   }
-  .gallery img {
-    aspect-ratio: 0.83;
+  .welcome .prompts p {
+    width: 100%;
+    padding: 0;
+    font-size: 1.0625rem;
+    line-height: 1.4;
   }
-  .themes {
+  .welcome .gallery img {
+    aspect-ratio: 0.95;
+  }
+  .welcome .themes {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 2px;
   }
-  .themes > div {
-    font-size: clamp(14px, 3.9vw, 20px);
+  .welcome .themes > div {
+    padding: 12px 2px;
+    font-size: 0.9375rem;
+    gap: 2px;
   }
-  .welcome footer .wrap {
-    gap: 26px 14px;
+  .welcome .themes span {
+    font-size: 0.8125rem;
+  }
+  .welcome footer .wrap > :is(:first-child, :last-child) {
+    grid-column: 1 / -1;
   }
 }
-@media (max-width: 360px) {
-  .topline b {
-    font-size: 18px;
+@media (max-width: 359px) {
+  .welcome .themes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .topline .join {
-    padding: 7px 9px;
+  .welcome .topline {
+    grid-template-columns: 48px 1fr auto;
   }
-  .themes > div {
-    font-size: 13px;
+  .welcome .topline b {
+    text-align: center;
   }
-  .welcome footer .wrap {
-    grid-template-columns: 1fr;
+}
+@media (min-width: 560px) and (max-width: 900px) and (orientation: landscape) {
+  .welcome .wrap {
+    max-width: 780px;
+  }
+  .welcome .topline {
+    min-height: 60px;
+    padding-block: 6px;
+  }
+  .welcome .introRow {
+    grid-template-columns: minmax(0, 1fr) 42%;
+    text-align: left;
+    gap: 5%;
+    padding-top: 10px;
+  }
+  .welcome h1 {
+    font-size: clamp(34px, 5.6vw, 48px);
+  }
+  .welcome .introRow p {
+    margin: 12px 0 16px;
+    font-size: 1rem;
+  }
+  .welcome main .join {
+    width: fit-content;
+  }
+  .welcome .still img {
+    aspect-ratio: 1.12;
   }
 }

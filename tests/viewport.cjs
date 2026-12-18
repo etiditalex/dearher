@@ -64,12 +64,23 @@ async function run() {
  const frame=document.querySelector('iframe'),doc=frame.contentDocument;
  doc.open();doc.write('<!doctype html><style>'+${JSON.stringify(fs.readFileSync("app/style.css", "utf8")+fs.readFileSync("app/access.css","utf8")+fs.readFileSync("app/landing.css","utf8"))}+'</style><body>');doc.close();
  const errors=[];let count=0;
- for(const [w,h] of [[320,568],[375,812],[390,844],[430,932],[667,375],[768,1024],[820,1180],[1024,768],[1051,800],[1280,720],[1440,900],[1920,1080]]){
+ for(const [w,h] of [[320,568],[360,800],[375,667],[375,812],[393,852],[412,915],[568,320],[844,390],[915,412],[390,844],[430,932],[667,375],[768,1024],[820,1180],[1024,768],[1051,800],[1280,720],[1440,900],[1920,1080]]){
  frame.width=w;frame.height=h;
  for(const [id,html] of Object.entries(views)){
  doc.body.innerHTML=html;
  const root=doc.documentElement;
  if(root.scrollWidth>root.clientWidth+1)errors.push([w,id,root.scrollWidth-root.clientWidth]);
+ if(id==="landing"){
+   for(const element of doc.querySelectorAll(".welcome a,.welcome summary,.themes > div,.prompts p,.welcome h1,.welcome h2")){
+     const rect=element.getBoundingClientRect();
+     if(rect.left < -1 || rect.right>root.clientWidth+1 || element.scrollWidth>element.clientWidth+2)
+       errors.push([w,id,"overflow",element.textContent]);
+     if(w<=900 && element.matches("a,summary") && (rect.height<48 || rect.width<48))
+       errors.push([w,id,"touch target",element.textContent]);
+   }
+   if(!doc.querySelector('.topline a[href="/?login=1"]')||!doc.querySelector('.introRow a[href="/?signup=1"]'))
+     errors.push([w,id,"missing access link"]);
+ }
  count++;
  }}
  document.querySelector('#out').textContent=JSON.stringify({count,errors});frame.remove();document.currentScript.remove()
