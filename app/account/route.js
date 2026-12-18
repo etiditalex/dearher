@@ -1,5 +1,6 @@
 import { resetPassword, auth, logout, request, user } from "../storage.mjs";
-import { NextResponse } from "next/server";
+import { mailEnabled, readerEmail } from "../mail.mjs";
+import { after, NextResponse } from "next/server";
 export async function POST(req) {
   const origin = req.headers.get("origin");
   if (
@@ -19,6 +20,14 @@ export async function POST(req) {
       status: 303,
       headers: { Location: path, "Cache-Control": "no-store" },
     });
+  }
+  if (mode === "recover") {
+    if (!mailEnabled()) return redirect("/?reset=1");
+    const email = get("email");
+    after(async () => {
+      await readerEmail("recovery", email);
+    });
+    return redirect("/?reset=1&sent=1");
   }
   if (mode === "logout") {
     await logout(old);
@@ -46,6 +55,12 @@ export async function POST(req) {
         (token ? "limited" : "invalid") +
         (mode === "login" ? "&login=1" : ""),
     );
+  if (mode === "signup" && mailEnabled()) {
+    const email = get("email");
+    after(async () => {
+      await readerEmail("welcome", email);
+    });
+  }
   await logout(old);
   const res = redirect(mode === "signup" ? "/#1/0" : "/");
   res.cookies.set("dh_session", token, {

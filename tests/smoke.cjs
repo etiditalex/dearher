@@ -1,3 +1,4 @@
+process.env.RESEND_API_KEY = ""; // Never send external mail from smoke tests.
 process.env.DEARHER_DB = ":memory:";
 process.env.DEARHER_STORAGE = "local";
 process.env.DH_ADMIN_EMAIL = "admin@example.org";

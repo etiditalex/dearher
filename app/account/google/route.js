@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { NextResponse } from "next/server";
+import { mailEnabled, readerEmail } from "../../mail.mjs";
+import { after, NextResponse } from "next/server";
 import { verifyGoogle } from "../../google.mjs";
 import { googleReader, user } from "../../storage.mjs";
 const client = () => process.env.GOOGLE_CLIENT_ID?.trim();
@@ -55,6 +56,10 @@ export async function POST(req) {
         },
         409,
       );
+    if (result.created && mailEnabled())
+      after(async () => {
+        await readerEmail("welcome", identity.email);
+      });
     const res = reply({
       linked: result.linked,
       to: result.created ? "/#1/0" : "/",

@@ -27,6 +27,7 @@ async function run() {
   const Gate = component("page.jsx", (s) =>
     s
       .slice(s.indexOf("export default"))
+      .replaceAll("mailEnabled()", "true")
       .replace(/const member = .*?;/, "const member=null;"),
   );
   const views = {reset:render(await Gate({searchParams:{reset:1}}))};

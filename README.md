@@ -10,7 +10,13 @@ Accounts, requests and sessions live in .dearher/users.sqlite. Entries and photo
 Use HTTPS, configure backups and abuse protection, add email verification and recovery, and decide how payments and private journal storage should work. Run npm test to check the access rules and calendar.
 
 ## Password recovery
-Verify the reader through their registered email before running npm run members -- recovery EMAIL. Give the code privately to the verified reader only. Codes expire in 15 minutes. Issuing another replaces the previous code. Resetting signs out existing sessions. There is no automated email delivery or connected social provider.
+Verify the reader through their registered email before running npm run members -- recovery EMAIL. Give the code privately to the verified reader only. Codes expire in 15 minutes. Issuing another replaces the previous code. Resetting signs out existing sessions. This manual flow remains available without Resend.
+
+## Resend reader email
+
+Verify dearher.africa in Resend, adding only the sending records shown there to Vercel DNS. Preserve existing inbound mail records. Set RESEND_API_KEY in the server environment using a sending-only key restricted to that domain. RESEND_FROM_EMAIL defaults to hello@dearher.africa and accepts a bare verified address. Redeploy after configuring Production. Leave the key unset on previews and local builds unless intentionally testing delivery.
+
+First-time email and Google signups receive a welcome message. Forgot password emails a one-time code with a 15-minute lifetime, limited to three requests per address in 15 minutes. Links point to https://dearher.africa. Delivery runs after the response. Check Resend delivery events and server logs for failures. A new recovery request replaces the previous code even if delivery fails. Never put the key in client variables, chat or source control.
 
 ## Administration
 Open /admin on the running Next.js site. The reader signup and login routes cannot create a staff session. The first administrator is configured in a trusted terminal in the project folder with the command below, replacing the example address with the owner address.
