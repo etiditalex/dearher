@@ -1,0 +1,169 @@
+.monthly {
+  min-height: 100dvh;
+  background: #fcfaf6;
+  color: #21483d;
+  text-align: center;
+}
+.mcTop {
+  display: flex;
+  justify-content: space-between;
+  padding: 21px 5%;
+  border-bottom: 1px solid #e4ddd2;
+}
+.mcTop a:first-child {
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+.monthly main {
+  margin: auto;
+  padding: 26px 16px 60px;
+  max-width: 1000px;
+}
+.monthly small {
+  font-size: 12px;
+  letter-spacing: 0.17em;
+  color: #896025;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.monthly h1,
+.monthly h2,
+.monthly label {
+  display: block;
+  font:
+    normal clamp(32px, 4vw, 46px)/1.2 Georgia,
+    serif;
+  color: inherit;
+  margin: 6px auto 26px;
+  letter-spacing: normal;
+}
+.monthly h2 {
+  font-size: clamp(29px, 3.5vw, 36px);
+}
+.monthly label {
+  font-size: 22px;
+  margin: 24px auto 10px;
+}
+.mcGrid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 6%;
+  align-items: center;
+}
+.mcMat {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  background: #efe8de;
+  padding: 38px 12px;
+  border-radius: 24px;
+}
+.monthly img {
+  display: block;
+  width: min(284px, 100%);
+  height: auto;
+  mix-blend-mode: normal;
+  opacity: 1;
+  box-shadow: 0 9px 20px #4d39211c;
+}
+.mcTools,
+.monthly button:not(.mcMat) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  margin: auto;
+}
+.monthly svg {
+  width: 17px;
+  height: 17px;
+}
+.monthly summary {
+  cursor: pointer;
+  text-align: center;
+  margin-bottom: 12px;
+}
+.monthly details {
+  text-align: left;
+  max-width: 370px;
+  margin: auto;
+}
+.mcPanel {
+  width: min(100%, 350px);
+  margin: auto;
+}
+.mcMonths {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.mcMonths a,
+.monthly textarea {
+  background: white;
+  border: 1px solid #e4ddd2;
+  border-radius: 13px;
+  font-size: 14px;
+  padding: 12px 0;
+}
+.mcMonths a:hover,
+.mcMonths a[aria-current],
+.mcLink {
+  background: #21483d;
+  color: white;
+}
+.mcLink {
+  display: inline-block;
+  border-radius: 24px;
+  padding: 12px 26px;
+}
+.monthly textarea {
+  font-size: 16px;
+  padding: 12px;
+  line-height: 1.5;
+}
+.mcPanel [role="status"],
+.mcPanel p {
+  font-size: 13px;
+  margin: 10px auto;
+  color: #635e55;
+}
+.mcLocked {
+  gap: 16px;
+}
+.mcLocked :is(h2, p) {
+  margin: 0;
+}
+.monthly dialog {
+  width: min(96vw, 680px);
+  padding: 0 10px 10px;
+  border: none;
+  color: inherit;
+  border-radius: 12px;
+}
+.monthly dialog img {
+  width: 100%;
+}
+.monthly dialog button {
+  position: sticky;
+  top: 0;
+  background: white;
+  width: 100%;
+}
+.monthly dialog::backdrop {
+  background: #10231ed9;
+}
+@media (max-width: 740px) {
+  .mcGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    max-width: 480px;
+    margin: auto;
+  }
+  .mcMat {
+    padding: 25px 12px;
+  }
+  .mcMonths {
+    gap: 4px;
+  }
+}

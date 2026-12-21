@@ -16,6 +16,7 @@ export async function POST(req) {
   const old = req.cookies.get("dh_session")?.value;
   const mode = get("mode");
   function redirect(path) {
+    if(get("destination")==="cards" && path.includes("error=")) path+="&cards=1";
     return new NextResponse(null, {
       status: 303,
       headers: { Location: path, "Cache-Control": "no-store" },
@@ -62,7 +63,7 @@ export async function POST(req) {
     });
   }
   await logout(old);
-  const res = redirect(mode === "signup" ? "/#1/0" : "/");
+  const res = redirect(get("destination")==="cards"?"/cards":mode === "signup" ? "/#1/0" : "/");
   res.cookies.set("dh_session", token, {
     httpOnly: true,
     sameSite: "lax",

@@ -72,6 +72,12 @@ async function call(
     if (expected === "Create free account")
       assert.equal(html.includes("Plan my week"), false);
   }
+  if(path.startsWith("/cards")){
+    const images=require("../app/cards/images.json")
+    if(path==="/cards")assert.ok(html.includes(images[0])&&html.includes(images[1]))
+    else assert.ok(!images.slice(2).some(src=>html.includes(src))&&!html.includes("How will I show myself love?"))
+  }
+  if(mode?.includes("destination=cards"))assert.equal(res.getHeader("location"),"/cards")
   console.log(
     mode || "home",
     res.statusCode,
@@ -88,7 +94,11 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   await call();
   await call("", "", "Create free account", "/?signup=1");
   await call("", "", "Log In", "/?login=1");
-  let cookie = await call("signup");
+  await call("", "", "New beginnings", "/cards");
+  await call("", "", "Return to January", "/cards?month=2");
+  let cookie = await call("signup&destination=cards");
+  await call("", cookie, "Write your thoughts", "/cards");
+  await call("", cookie, "View Premium", "/cards?month=2");
   await call("", cookie, "Plan my week");
   await call("upgrade", cookie);
   await call("", cookie, "Request pending");
@@ -102,10 +112,11 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   await call("", admin, "Admin sign in", "/admin");
   await call("logout", cookie);
   await call("", cookie);
-  const again = await call("login");
+  const again = await call("login&destination=cards");
   await call("", again, "Plan my week");
   process.exit();
 })().catch((e) => {
   console.error(e.stack);
   process.exit(1);
 });
+

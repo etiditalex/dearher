@@ -3,7 +3,7 @@ import Script from "next/script";
 import { useState, useEffect, useRef } from "react";
 export default function GoogleAccess({
   clientId,
-  link = false,
+  link = false, returnToCards=false,
   signedOut = false,
 }) {
   const box = useRef(null),
@@ -40,7 +40,7 @@ export default function GoogleAccess({
               const data = await r.json();
               if (!r.ok) setMessage(data.error || "Refresh and try again.");
               else if (data.linked) setLinked(true);
-              else window.location.replace(data.to);
+              else window.location.replace(returnToCards?"/cards":data.to);
             } catch {
               setMessage("Could not connect. Please try again.");
             } finally {
@@ -84,7 +84,7 @@ export default function GoogleAccess({
       observer?.disconnect();
       gis.cancel();
     };
-  }, [ready, clientId, link, signedOut, linked]);
+  }, [ready, clientId, link, signedOut, linked, returnToCards]);
   if (linked)
     return (
       <p role="status">Google connected. You can now sign in with Google.</p>

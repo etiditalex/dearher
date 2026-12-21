@@ -6,20 +6,30 @@ import { cookies } from "next/headers";
 import { user } from "./storage.mjs";
 import { edition } from "./accounts.mjs";
 import Planner from "./Planner.jsx";
+import founder from "./founder.json";
 import book from "./book.json";
 export default async function Page({ searchParams }) {
   const member = await user((await cookies()).get("dh_session")?.value);
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const q = await searchParams;
-  if (member)
+  if (member) {
+    const accessible = edition(book, member.plan);
     return (
       <Planner
         googleLink={clientId ? <GoogleAccess clientId={clientId} link /> : null}
         member={{ ...member }}
         showPlans={!!q.plans}
-        book={edition(book, member.plan)}
+        book={accessible}
+        founder={{
+          order: founder.order,
+          viewBox: founder.viewBox,
+          pages: founder.pages.map((svg, i) =>
+            accessible[i].length > 1 ? svg : null,
+          ),
+        }}
       />
     );
+  }
   if (!q.signup && !q.login && !q.reset && !q.error) return <Landing />;
   const automated = !!q.reset && mailEnabled(),
     recover = automated && !!q.request,
@@ -71,7 +81,7 @@ export default async function Page({ searchParams }) {
               Password updated. Log in to return to your planner.
             </p>
           )}
-          <form method="post" action="/account">
+          <form method="post" action="/account">{q.cards && !reset && <input type="hidden" name="destination" value="cards"/>}
             <input
               type="hidden"
               name="mode"
@@ -176,6 +186,7 @@ export default async function Page({ searchParams }) {
               {" "}
               <div className="divide">or</div>
               <GoogleAccess
+                returnToCards={!!q.cards}
                 clientId={clientId}
                 signedOut={!!q.signedout || !!q.error}
               />
@@ -187,7 +198,7 @@ export default async function Page({ searchParams }) {
               : login
                 ? "New to Dear Her?"
                 : "Already a member?"}{" "}
-            <a href={login ? "/?signup=1" : "/?login=1"}>
+            <a href={(login ? "/?signup=1" : "/?login=1")+(q.cards?"&cards=1":"")}>
               {login ? "Sign Up" : "Log In"}
             </a>
           </p>

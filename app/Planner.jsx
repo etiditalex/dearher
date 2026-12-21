@@ -26,6 +26,7 @@ import {
 
 import { calendar, months, route } from "./planner.mjs";
 
+import mandala from "./mandala.json";
 const art = [2, 1, 3, 2];
 const colors = ["#af5069", "#deb278", "#72927c", "#89699a", "#47323a"];
 function Sketch({ id, data, save }) {
@@ -81,10 +82,19 @@ function Sketch({ id, data, save }) {
         <button onClick={() => save("")}>Clear</button>
       </div>
       <div className="sketch">
-        <img
-          alt="Colouring page"
-          src={"/image" + art[[24, 37, 50, 63].indexOf(id)] + ".png"}
-        />
+        {id === 24 ? (
+          <svg
+            role="img"
+            aria-label="Colour your courage"
+            viewBox="50 117 320 480"
+            dangerouslySetInnerHTML={{ __html: mandala }}
+          />
+        ) : (
+          <img
+            alt="Colouring page"
+            src={"/image" + { 37: 1, 50: 2, 63: 3 }[id] + ".png"}
+          />
+        )}
         <canvas
           width="600"
           height="900"
@@ -97,7 +107,14 @@ function Sketch({ id, data, save }) {
     </section>
   );
 }
-export default function Planner({ book, member, showPlans, googleLink }) {
+export default function Planner({
+  book,
+  member,
+  showPlans,
+  googleLink,
+  founder,
+}) {
+  const [reading, read] = useState(false);
   const [open, toggle] = useState(false);
   const menuButton = useRef(null);
   const drawer = useRef(null);
@@ -180,7 +197,11 @@ export default function Planner({ book, member, showPlans, googleLink }) {
     week = start + 2,
     [title, subtitle, ...fields] = book[p],
     name = data["1-0"]?.trim().split(/\s+/)[0];
-  const locked = book[p].length === 1 || (!p && book[start].length === 1);
+  const order = founder?.order ?? book.map((_, i) => i);
+  const position = order.indexOf(p);
+  const last = position === order.length - 1;
+  const locked =
+    book[p].length === 1 || (!reading && !p && book[start].length === 1);
   const nav = [
     ["Home", 0, House],
     ["My vision", 4, Images],
@@ -362,6 +383,32 @@ export default function Planner({ book, member, showPlans, googleLink }) {
             <button>Sign out</button>
           </form>
         </div>
+        {founder && !plans && (
+          <div className="editionBar"><a href="/cards">Monthly Cards ↗</a>
+            <button aria-pressed={reading} onClick={() => read(!reading)}>
+              <BookOpen /> {reading ? "Interactive planner" : "Founder Edition"}
+            </button>
+            {reading && (
+              <label>
+                Page{" "}
+                <select
+                  aria-label="Go to page"
+                  value={p}
+                  onChange={(e) => {
+                    location.hash = url(Number(e.target.value));
+                  }}
+                >
+                  {order.map((id, i) => (
+                    <option key={id} value={id}>
+                      {i + 1}. {id === 0 ? "Cover" : book[id][0]}
+                      {book[id].length === 1 ? " · Premium" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
         {plans || locked ? (
           <section className="plans">
             <small>DEAR HER / MEMBERSHIP</small>
@@ -379,7 +426,7 @@ export default function Planner({ book, member, showPlans, googleLink }) {
                 ? "Your free edition is still available while the owner reviews your request. Refresh after approval."
                 : member.email}
             </p>
-{plans && googleLink}
+            {plans && googleLink}
             <div className="split">
               <section className="paper">
                 <h3>Free</h3>
@@ -416,7 +463,19 @@ export default function Planner({ book, member, showPlans, googleLink }) {
           </section>
         ) : (
           <article key={p + "-" + m}>
-            {!p ? (
+            {reading && founder ? (
+              <div className="founderView">
+                <h1 className="editionTitle">
+                  {p ? title : "Dear Her · Becoming Her Best Self"}
+                </h1>
+                <svg
+                  className="founderPage"
+                  viewBox={founder.viewBox}
+                  aria-label={"Founder Edition page " + (position + 1)}
+                  dangerouslySetInnerHTML={{ __html: founder.pages[p] }}
+                />
+              </div>
+            ) : !p ? (
               <>
                 <div className="hero">
                   <div>
@@ -642,13 +701,23 @@ export default function Planner({ book, member, showPlans, googleLink }) {
                     </div>
                   </>
                 )}
-                <div className="row bottom">
-                  <a href={url(p - 1)}>← Previous</a>
-                  <a className="btn" href={url((p + 1) % 69)}>
-                    {p === 68 ? "Home" : "Continue"} <ArrowRight />
-                  </a>
-                </div>
               </>
+            )}
+            {(reading || p !== 0) && (
+              <div className="row bottom editionNav">
+                {position > 0 ? (
+                  <a href={url(order[position - 1])}>← Previous</a>
+                ) : (
+                  <span />
+                )}
+                <small>
+                  {position + 1} / {order.length}
+                </small>
+                <a className="btn" href={url(last ? 0 : order[position + 1])}>
+                  {last ? (reading ? "Cover" : "Home") : "Continue"}{" "}
+                  <ArrowRight />
+                </a>
+              </div>
             )}
           </article>
         )}

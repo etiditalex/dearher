@@ -1179,3 +1179,43 @@ nav small {
     width: min(100%, 52dvh);
   }
 }
+
+.editionBar, .editionBar button, .editionBar label {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+}
+.editionBar {
+  justify-content:space-between;
+  margin-bottom:18px;
+  color:#28483d;
+}
+.editionBar button, .editionBar select {
+  background:#e2eade;
+  border:1px solid #cad6c5;
+  border-radius:24px;
+  padding:8px 16px;
+  color:inherit;
+  min-height:46px;
+  font-size:16px;
+}
+.editionBar label {max-width:100%; flex-wrap:nowrap}
+.editionBar select {min-width:0; max-width:min(62vw,300px); background:white}
+.editionNav {flex-wrap:wrap}
+.founderView {width:min(100%,660px);margin:auto}
+.editionTitle {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.founderPage,.sketch svg {
+  display:block;
+  width:100%;
+  height:auto;
+  stroke-width:0;
+  background:#fff;
+}
+.founderPage {box-shadow:0 5px 24px #432d3117}
+.founderPage text {white-space:pre;letter-spacing:normal}
+.sketch img {opacity:1}
+@media print {
+  .editionBar,.editionNav {display:none!important}
+  .founderPage {box-shadow:none;max-height:95vh}
+}
