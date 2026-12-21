@@ -3,19 +3,19 @@ import { verifyGoogle } from "../google.mjs";
 import { db } from "../accounts.mjs";
 import { api, cloud, attempt } from "../storage.mjs";
 const hash = (s) => createHash("sha256").update(s).digest("hex");
+const email = () => process.env.DH_ADMIN_EMAIL?.trim().toLowerCase() || "";
+const validEmail = () => /^\S+@[^@\s]+\.\S+$/.test(email());
+export const googleConfigured = () =>
+  validEmail() && !!process.env.GOOGLE_CLIENT_ID?.trim();
+export const passwordConfigured = () =>
+  validEmail() && /^[a-f0-9]{64}$/.test(process.env.DH_ADMIN_HASH || "");
 const fingerprint = (t) =>
   hash(t + "|" + process.env.DH_ADMIN_EMAIL + "|" + process.env.DH_ADMIN_HASH);
-export const configured = () =>
-  !!process.env.DH_ADMIN_EMAIL &&
-  /^[a-f0-9]{64}$/.test(process.env.DH_ADMIN_HASH || "");
-export async function staffLogin(email, password) {
-  if (
-    !configured() ||
-    email.trim().toLowerCase() !== process.env.DH_ADMIN_EMAIL.toLowerCase()
-  )
+export const configured = () => passwordConfigured() || googleConfigured();
+export async function staffLogin(input, password) {
+  if (!passwordConfigured() || input.trim().toLowerCase() !== email())
     return null;
-  if ((await attempt(hash("staff:" + email.trim().toLowerCase()))) > 10)
-    return null;
+  if ((await attempt(hash("staff:" + email()))) > 10) return null;
   if (
     !timingSafeEqual(
       Buffer.from(hash(password)),
@@ -26,12 +26,14 @@ export async function staffLogin(email, password) {
   return issueStaffSession();
 }
 export async function staffGoogleLogin(credential, nonce) {
-  if (!configured()) return null;
+  if (!googleConfigured()) return null;
   const identity = await verifyGoogle(
-    credential, process.env.GOOGLE_CLIENT_ID?.trim(), nonce, true,
+    credential,
+    process.env.GOOGLE_CLIENT_ID?.trim(),
+    nonce,
+    true,
   );
-  if (!identity || identity.email !== process.env.DH_ADMIN_EMAIL.toLowerCase())
-    return null;
+  if (!identity || identity.email !== email()) return null;
   return issueStaffSession();
 }
 async function issueStaffSession() {
@@ -64,7 +66,7 @@ export async function staff(t) {
           "select expires from staff_sessions where token=? and expires>?",
         )
         .get(k, Date.now());
-  return row ? process.env.DH_ADMIN_EMAIL : null;
+  return row ? email() : null;
 }
 export async function endStaff(t) {
   if (!t) return;
