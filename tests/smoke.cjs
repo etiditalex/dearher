@@ -74,6 +74,11 @@ async function call(
       assert.equal(photos.length, 7);
       assert.equal(new Set(photos.map((x) => x.slice(-6))).size, 7);
     }
+    if (expected === "Plan my week") {
+      assert.match(html, /<nav>.*?Monthly Cards.*?<\/nav>/s);
+      assert.match(html, /class="plannerCards" href="\/cards\?month=1"/);
+      assert.ok(html.includes("Back to planner"));
+    }
     if (expected === "Create free account")
       assert.equal(html.includes("Plan my week"), false);
   }
@@ -128,6 +133,14 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   await call("", cookie, "Request pending");
   await call("", cookie, "Admin sign in", "/admin");
   await call("", cookie, "or use your staff password", "/admin");
+  const originalHash = process.env.DH_ADMIN_HASH;
+  const originalEmail = process.env.DH_ADMIN_EMAIL;
+  delete process.env.DH_ADMIN_HASH;
+  delete process.env.DH_ADMIN_EMAIL;
+  await call("", "", "The owner must configure staff access first.", "/admin");
+  await call("", "", "", "/admin/google", 503);
+  process.env.DH_ADMIN_EMAIL = originalEmail;
+  await call("", "", "For authorised staff only", "/admin");
   const challenge = await call("", cookie, "nonce", "/admin/google");
   await call({ credential: "invalid" }, challenge, "", "/admin/google", 403);
   await call("login", cookie, "", "/admin/google", 403);
@@ -190,6 +203,7 @@ const timeout = setTimeout(() => process.exit(1), 30000);
     await call("", staffCookie, "Admin sign in", "/admin");
   } finally {
     global.fetch = originalFetch;
+    process.env.DH_ADMIN_HASH = originalHash;
   }
   await call("", cookie, "", "/admin/export", 403);
   await call("review", cookie, "", "/admin/session", 403);
