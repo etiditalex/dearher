@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import {
   House,
+  GalleryVerticalEnd,
   Images,
   CalendarDays,
   Leaf,
@@ -117,6 +118,15 @@ export default function Planner({
   const [reading, read] = useState(false);
   const [open, toggle] = useState(false);
   const menuButton = useRef(null);
+  const cardsDialog = useRef(null);
+  const [cardUrl, showCard] = useState("");
+  function openCards(e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    toggle(false);
+    showCard(e.currentTarget.href);
+    cardsDialog.current.showModal();
+  }
   const drawer = useRef(null);
   const key = "dearher.2027." + member.id;
   const [plans, viewPlan] = useState(showPlans);
@@ -214,6 +224,7 @@ export default function Planner({
     ["Year in review", 64, Star],
     ["Founder’s letter", 68, Heart],
   ];
+  const cardHref = "/cards?month=" + (premium ? m + 1 : 1);
   const url = (n, j = m) => "#" + n + "/" + j;
   const weeks = book[week].slice(2).map((_, i) => week + "-" + i),
     done = weeks.filter((k) => data[k]?.trim() && data[k + "done"]).length;
@@ -315,7 +326,7 @@ export default function Planner({
           <X />
         </button>
         <nav>
-          {nav.map(([label, n, Icon]) => (
+          {nav.flatMap(([label, n, Icon]) => [
             <a
               key={label}
               className={
@@ -331,8 +342,13 @@ export default function Planner({
               <Icon />
               {label}
               {book[n].length === 1 && <small>PRO</small>}
-            </a>
-          ))}
+            </a>,
+            n === start && (
+              <a key="monthly-cards" href={cardHref} onClick={openCards}>
+                <GalleryVerticalEnd aria-hidden="true" /> Monthly Cards
+              </a>
+            ),
+          ])}
         </nav>
         <a href={url(2)} className="motto">
           <Flower2 />
@@ -341,6 +357,11 @@ export default function Planner({
           and growth.
         </a>
       </aside>
+      <dialog className="plannerDeck" aria-label="Monthly Cards" ref={cardsDialog}
+        onClose={() => showCard("")}>
+        <button onClick={() => cardsDialog.current.close()}><ChevronLeft /> Back to planner</button>
+        {cardUrl && <iframe title="2027 Monthly Cards" src={cardUrl} />}
+      </dialog>
       <main inert={open}>
         <header>
           <button
@@ -384,7 +405,10 @@ export default function Planner({
           </form>
         </div>
         {founder && !plans && (
-          <div className="editionBar"><a href="/cards">Monthly Cards ↗</a>
+          <div className="editionBar">
+            <a className="plannerCards" href={cardHref} onClick={openCards}>
+              <GalleryVerticalEnd aria-hidden="true" /> Monthly Cards
+            </a>
             <button aria-pressed={reading} onClick={() => read(!reading)}>
               <BookOpen /> {reading ? "Interactive planner" : "Founder Edition"}
             </button>

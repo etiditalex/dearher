@@ -1219,3 +1219,22 @@ nav small {
   .editionBar,.editionNav {display:none!important}
   .founderPage {box-shadow:none;max-height:95vh}
 }
+.editionBar .plannerCards {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:46px;padding:10px 17px;background:var(--rose);color:white;
+  font-weight:600;border-radius:24px;
+}
+.plannerCards:hover{background:#713446}
+.plannerDeck {
+  width:min(1060px,96vw);height:min(900px,94dvh);max-width:none;max-height:none;
+  padding:0;border:0;border-radius:22px;background:#fcfaf6;color:#21483d;
+}
+.plannerDeck[open]{display:flex;flex-direction:column}
+.plannerDeck::backdrop{background:#27191cca}
+.plannerDeck > button {display:flex;align-items:center;gap:8px;min-height:54px;padding:0 20px;font-weight:600;border-bottom:1px solid #e4ddd2}
+.plannerDeck iframe{flex:1;min-height:0;width:100%;border:0}
+body:has(.plannerDeck[open]){overflow:hidden}
+@media(max-width:480px){
+  .plannerDeck{border-radius:0;width:100vw;height:100dvh;padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
+  .editionBar .plannerCards,.editionBar button{flex:1 1 auto;justify-content:center;padding-inline:10px;font-size:14px;min-height:46px}
+}
