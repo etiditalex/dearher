@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 export default function GoogleAccess({
   clientId,
   link = false, returnToCards=false,
+  admin = false,
   signedOut = false,
 }) {
   const box = useRef(null),
@@ -19,20 +20,21 @@ export default function GoogleAccess({
     const gis = window.google.accounts.id;
     async function start() {
       try {
-        const response = await fetch("/account/google", { cache: "no-store" });
+        const endpoint = admin ? "/admin/google" : "/account/google";
+        const response = await fetch(endpoint, { cache: "no-store" });
         if (!response.ok) throw Error();
         const { nonce } = await response.json();
         if (stopped) return;
         gis.initialize({
           client_id: clientId,
           nonce,
-          auto_select: !link && !signedOut,
+          auto_select: !admin && !link && !signedOut,
           callback: async ({ credential }) => {
             if (stopped || busy.current) return;
             busy.current = true;
             setMessage("Checking your Google account…");
             try {
-              const r = await fetch("/account/google", {
+              const r = await fetch(endpoint, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ credential, link }),
@@ -60,14 +62,14 @@ export default function GoogleAccess({
               theme: "outline",
               size: "large",
               shape: "pill",
-              text: "continue_with",
+              text: admin ? "signin_with" : "continue_with",
               width,
             });
           }
         });
         observer.observe(el);
         if (signedOut) gis.disableAutoSelect();
-        else if (!link) gis.prompt();
+        else if (!admin && !link) gis.prompt();
         timer = setTimeout(() => {
           observer.disconnect();
           start();
@@ -84,7 +86,7 @@ export default function GoogleAccess({
       observer?.disconnect();
       gis.cancel();
     };
-  }, [ready, clientId, link, signedOut, linked, returnToCards]);
+  }, [admin, ready, clientId, link, signedOut, linked, returnToCards]);
   if (linked)
     return (
       <p role="status">Google connected. You can now sign in with Google.</p>

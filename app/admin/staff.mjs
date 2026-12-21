@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { verifyGoogle } from "../google.mjs";
 import { db } from "../accounts.mjs";
 import { api, cloud, attempt } from "../storage.mjs";
 const hash = (s) => createHash("sha256").update(s).digest("hex");
@@ -22,6 +23,18 @@ export async function staffLogin(email, password) {
     )
   )
     return null;
+  return issueStaffSession();
+}
+export async function staffGoogleLogin(credential, nonce) {
+  if (!configured()) return null;
+  const identity = await verifyGoogle(
+    credential, process.env.GOOGLE_CLIENT_ID?.trim(), nonce, true,
+  );
+  if (!identity || identity.email !== process.env.DH_ADMIN_EMAIL.toLowerCase())
+    return null;
+  return issueStaffSession();
+}
+async function issueStaffSession() {
   const t = randomBytes(32).toString("hex"),
     token = fingerprint(t),
     expires = Date.now() + 28800000;

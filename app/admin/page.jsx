@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { staff, configured } from "./staff.mjs";
 import { overview } from "../storage.mjs";
+import GoogleAccess from "../GoogleAccess.jsx";
 import Dashboard from "./Dashboard";
 import "./admin.css";
 export const metadata = {
@@ -10,12 +11,19 @@ export const metadata = {
 export default async function Admin({ searchParams }) {
   const actor = await staff((await cookies()).get("dh_staff")?.value),
     q = await searchParams;
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   if (!actor)
     return (
       <div className="dhAdmin staffGate">
         <form method="post" action="/admin/session">
           <h2>✦ Dear Her</h2>
           <h1>Admin sign in</h1>
+          {configured() && clientId && (
+            <>
+              <GoogleAccess clientId={clientId} admin />
+              <div className="staffDivider">or use your staff password</div>
+            </>
+          )}
           <input type="hidden" name="mode" value="login" />
           <label>
             Staff email

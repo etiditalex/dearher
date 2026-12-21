@@ -1,3 +1,4 @@
+import { staffGoogleLogin, staff, endStaff } from "../app/admin/staff.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
@@ -50,6 +51,23 @@ test("Verify Google signatures, issuer, audience, nonce and validity", async (t)
   ])
     assert.equal(await check(issue(bad)), null);
   assert.equal(await check(issue() + "x"), null);
+  process.env.GOOGLE_CLIENT_ID = "client";
+  process.env.DH_ADMIN_HASH = "a".repeat(64);
+  process.env.DH_ADMIN_EMAIL = id.email;
+  assert.equal(await staffGoogleLogin(issue(), "nonce"), null);
+  process.env.DH_ADMIN_EMAIL = "admin@gmail.com";
+  const admin = { email: "Admin@gmail.com" };
+  for (const changes of [
+    { email: "reader@gmail.com" },
+    { ...admin, email_verified: false },
+    { ...admin, nonce: "reader-nonce" },
+    { ...admin, aud: "wrong-client" },
+  ]) assert.equal(await staffGoogleLogin(issue(changes), "nonce"), null);
+  const token = await staffGoogleLogin(issue(admin), "nonce");
+  assert.equal(await staff(token), "admin@gmail.com");
+  assert.equal(await user(token), null);
+  await endStaff(token);
+  assert.equal(await staff(token), null);
 });
 test("Google sessions retain the original reader and plan", async () => {
   const first = await googleReader(id);

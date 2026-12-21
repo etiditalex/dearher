@@ -329,3 +329,17 @@
     font-size: 13px;
   }
 }
+.staffDivider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #655e57;
+  margin: 18px 0;
+  text-align: center;
+}
+.staffDivider::before, .staffDivider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid #dedbd7;
+}

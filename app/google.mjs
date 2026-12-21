@@ -17,7 +17,7 @@ async function publicKeys() {
   }
   return keys;
 }
-export async function verifyGoogle(token, clientId, nonce) {
+export async function verifyGoogle(token, clientId, nonce, requireGoogleEmail = false) {
   if (!clientId || !nonce || typeof token !== "string" || token.length > 12000)
     return null;
   const parts = token.split(".");
@@ -61,6 +61,9 @@ export async function verifyGoogle(token, clientId, nonce) {
     email_verified !== true ||
     typeof email !== "string" ||
     email.length > 254 ||
+    (requireGoogleEmail &&
+      !email.toLowerCase().endsWith("@gmail.com") &&
+      !(typeof claims.hd === "string" && claims.hd.trim())) ||
     !/^\S+@[^@\s]+\.\S+$/.test(email)
   )
     return null;

@@ -1,6 +1,7 @@
 process.env.RESEND_API_KEY = ""; // Never send external mail from smoke tests.
 process.env.DEARHER_DB = ":memory:";
 process.env.DEARHER_STORAGE = "local";
+process.env.GOOGLE_CLIENT_ID = "test-client";
 process.env.DH_ADMIN_EMAIL = "admin@example.org";
 process.env.DH_ADMIN_HASH = require("crypto")
   .createHash("sha256")
@@ -26,6 +27,8 @@ async function call(
       "mode=" +
       mode +
       "&email=admin%40example.org&password=test-only-staff-key";
+  const googlePost = mode && typeof mode === "object";
+  if (googlePost) body = JSON.stringify(mode);
   let html = "";
   const { req, res } =
     require("next/dist/server/lib/mock-request").createRequestResponseMocks({
@@ -38,7 +41,9 @@ async function call(
         cookie,
         ...(mode
           ? {
-              "content-type": "application/x-www-form-urlencoded",
+              "content-type": googlePost
+                ? "application/json"
+                : "application/x-www-form-urlencoded",
               "content-length": String(body.length),
             }
           : {}),
@@ -56,7 +61,7 @@ async function call(
     req.push(null);
   }
   await handle(req, res);
-  assert.equal(res.statusCode, status || (mode ? 303 : 200));
+  assert.equal(res.statusCode, status || (mode && !googlePost ? 303 : 200));
   if (!mode && !status) {
     assert.ok(html.includes(expected), expected);
     assert.equal(html.includes("My financial action plan"), false);
@@ -72,20 +77,39 @@ async function call(
     if (expected === "Create free account")
       assert.equal(html.includes("Plan my week"), false);
   }
-  if(path.startsWith("/cards")){
-    const images=require("../app/cards/images.json")
-    if(path==="/cards")assert.ok(html.includes(images[0])&&html.includes(images[1]))
-    else assert.ok(!images.slice(2).some(src=>html.includes(src))&&!html.includes("How will I show myself love?"))
+  if (path.startsWith("/cards")) {
+    const images = require("../app/cards/images.json");
+    if (path === "/cards")
+      assert.ok(html.includes(images[0]) && html.includes(images[1]));
+    else
+      assert.ok(
+        !images.slice(2).some((src) => html.includes(src)) &&
+          !html.includes("How will I show myself love?"),
+      );
   }
-  if(mode?.includes("destination=cards"))assert.equal(res.getHeader("location"),"/cards")
+  if (!googlePost && mode?.includes("destination=cards"))
+    assert.equal(res.getHeader("location"), "/cards");
   console.log(
-    mode || "home",
+    googlePost ? "google" : mode || "home",
     res.statusCode,
     res.getHeader("location"),
     html.includes("Create free account"),
     html.includes("Plan my week"),
     html.includes("Request pending"),
   );
+  if (path === "/admin/google" && !status) {
+    const cookies = String(res.getHeader("set-cookie"));
+    assert.ok(!cookies.includes("dh_session="));
+    if (!mode) {
+      assert.ok(
+        cookies.includes("dh_staff_google_nonce=" + JSON.parse(html).nonce),
+      );
+    } else {
+      assert.equal(JSON.parse(html).to, "/admin");
+      assert.match(cookies, /dh_staff=[a-f0-9]{64}; Path=\/admin;/);
+      return cookies.match(/dh_staff=[a-f0-9]{64}/)[0];
+    }
+  }
   return String(res.getHeader("set-cookie")).split(";")[0];
 }
 const timeout = setTimeout(() => process.exit(1), 30000);
@@ -103,6 +127,70 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   await call("upgrade", cookie);
   await call("", cookie, "Request pending");
   await call("", cookie, "Admin sign in", "/admin");
+  await call("", cookie, "or use your staff password", "/admin");
+  const challenge = await call("", cookie, "nonce", "/admin/google");
+  await call({ credential: "invalid" }, challenge, "", "/admin/google", 403);
+  await call("login", cookie, "", "/admin/google", 403);
+  const crypto = require("node:crypto");
+  const pair = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const originalFetch = global.fetch;
+  try {
+    global.fetch = async (url, ...args) =>
+      String(url) === "https://www.googleapis.com/oauth2/v3/certs"
+        ? Response.json({
+            keys: [
+              { ...pair.publicKey.export({ format: "jwk" }), kid: "local" },
+            ],
+          })
+        : originalFetch(url, ...args);
+    const now = Math.floor(Date.now() / 1000);
+    const signed = (email) => {
+      const body = [
+        { alg: "RS256", kid: "local" },
+        {
+          email,
+          email_verified: true,
+          hd: "example.org",
+          sub: "staff-test",
+          iss: "https://accounts.google.com",
+          aud: "test-client",
+          nonce: challenge.split("=")[1],
+          iat: now,
+          exp: now + 300,
+        },
+      ]
+        .map((value) =>
+          Buffer.from(JSON.stringify(value)).toString("base64url"),
+        )
+        .join(".");
+      return {
+        credential:
+          body +
+          "." +
+          crypto
+            .sign("RSA-SHA256", Buffer.from(body), pair.privateKey)
+            .toString("base64url"),
+      };
+    };
+    await call(
+      signed("reader@example.org"),
+      challenge,
+      "",
+      "/admin/google",
+      403,
+    );
+    const staffCookie = await call(
+      signed("admin@example.org"),
+      challenge,
+      "",
+      "/admin/google",
+    );
+    await call("", staffCookie, "Total members", "/admin");
+    await call("logout", staffCookie, "", "/admin/session");
+    await call("", staffCookie, "Admin sign in", "/admin");
+  } finally {
+    global.fetch = originalFetch;
+  }
   await call("", cookie, "", "/admin/export", 403);
   await call("review", cookie, "", "/admin/session", 403);
   const admin = await call("login", "", "", "/admin/session");
@@ -119,4 +207,3 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   console.error(e.stack);
   process.exit(1);
 });
-
