@@ -6,6 +6,8 @@ const months =
     " ",
   );
 export default function Deck({ month, premium, reader, title, images, copy }) {
+  const [embedded, setEmbedded] = useState(false);
+  useEffect(() => { setEmbedded(window.self !== window.top); }, []);
   const [side, flip] = useState(0),
     dialog = useRef(null);
   const [note, write] = useState(""),
@@ -37,12 +39,12 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
   ) : null;
   return (
     <div className="monthly">
-      <div className="mcTop">
+      {!embedded && <div className="mcTop">
         <a href="/">DEAR HER</a>
         <a href={reader ? "/" : "/?login=1&cards=1"}>
           {reader ? "Open planner ↗" : "Sign in ↗"}
         </a>
-      </div>
+      </div>}
       <main>
         <small>2027 &nbsp; / &nbsp; COLLECTION</small>
         <h1>Monthly Cards</h1>
@@ -88,7 +90,7 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
                 <p>Premium includes all twelve cards.</p>
                 <a
                   className="mcLink"
-                  href={reader ? "/?plans=1" : "/?signup=1&cards=1"}
+                  target="_top" href={reader ? "/?plans=1" : "/?signup=1&cards=1"}
                 >
                   {reader ? "View Premium" : "Sign up free"}
                 </a>
@@ -136,7 +138,7 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
                 ) : (
                   <>
                     <p>Keep a monthly reflection alongside each card.</p>
-                    <a className="mcLink" href="/?signup=1&cards=1">
+                    <a className="mcLink" target="_top" href="/?signup=1&cards=1">
                       Sign up free
                     </a>
                   </>
