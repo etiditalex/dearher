@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { user } from "../storage.mjs";
 import images from "./images.json";
@@ -12,17 +13,18 @@ export const metadata = {
 };
 export default async function Cards({ searchParams }) {
   const member = await user((await cookies()).get("dh_session")?.value);
+  if (!member) redirect("/?signup=1&cards=1");
   const n = Number((await searchParams).month);
   const month = Number.isInteger(n) && n >= 1 && n <= 12 ? n : 1;
   const index = (month - 1) * 2;
-  const premium = member?.plan === "premium";
+  const premium = member.plan === "premium";
   const unlocked = month === 1 || premium;
   return (
     <Deck
       key={month}
       month={month}
       premium={premium}
-      reader={member?.id ?? null}
+      reader={member.id}
       title={text[index][2]}
       images={unlocked ? images.slice(index, index + 2) : []}
       copy={unlocked ? text.slice(index, index + 2) : []}
