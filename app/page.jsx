@@ -1,3 +1,4 @@
+import { processReminder } from "./reminder-mail.mjs";
 import GoogleAccess from "./GoogleAccess.jsx";
 import { mailEnabled } from "./mail.mjs";
 import Landing from "./Landing.jsx";
@@ -8,6 +9,10 @@ import { edition } from "./accounts.mjs";
 import Planner from "./Planner.jsx";
 import founder from "./founder.json";
 import book from "./book.json";
+async function reminderAction(input) {
+  "use server";
+  return processReminder((await cookies()).get("dh_session")?.value, input);
+}
 export default async function Page({ searchParams }) {
   const member = await user((await cookies()).get("dh_session")?.value);
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -16,6 +21,7 @@ export default async function Page({ searchParams }) {
     const accessible = edition(book, member.plan);
     return (
       <Planner
+        sendReminder={mailEnabled()?reminderAction:null}
         googleLink={clientId ? <GoogleAccess clientId={clientId} link /> : null}
         member={{ ...member }}
         showPlans={!!q.plans}

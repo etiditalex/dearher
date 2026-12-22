@@ -1238,3 +1238,46 @@ body:has(.plannerDeck[open]){overflow:hidden}
   .plannerDeck{border-radius:0;width:100vw;height:100dvh;padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
   .editionBar .plannerCards,.editionBar button{flex:1 1 auto;justify-content:center;padding-inline:10px;font-size:14px;min-height:46px}
 }
+.reminderTrigger,.reminderAction,.reminderBody h3 {
+  display:inline-flex;
+  gap:8px;
+  align-items:center;
+  justify-content:center;
+}
+.reminderTrigger {color:var(--rose);font-weight:600;min-height:44px}
+.reminderDialog {
+  width:min(480px,94vw);
+  max-width:none;
+  max-height:92dvh;
+  overflow:auto;
+  overscroll-behavior:contain;
+  border:0;
+  border-radius:22px;
+  background:#fffcf9;
+  color:#432d31;
+  padding:0;
+  box-shadow:0 20px 55px #32161b26;
+}
+.reminderDialog::backdrop{background:#29181dc2}
+body:has(.reminderDialog[open]){overflow:hidden}
+.reminderBody{padding:14px clamp(16px,5vw,32px) 26px;overflow-wrap:anywhere}
+.reminderLine{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.reminderLine button{color:var(--rose);min-height:44px;min-width:44px;font-weight:600}
+.reminderBody h2{font:normal 33px Georgia,serif;margin:0 0 18px}
+.reminderBody h3{font-size:18px;margin:8px 0 0}
+.reminderBody fieldset{padding:0;margin:0;min-width:0;border:0}
+.reminderBody label{display:block;font-size:14px;font-weight:600}
+.reminderBody input,.reminderBody select{
+  display:block;box-sizing:border-box;width:100%;min-width:0;min-height:46px;
+  font:normal 16px "Segoe UI",sans-serif;background:white;border:1px solid #dacaca;
+  padding:10px 8px;color:#432d31;border-radius:12px;margin-top:6px;
+}
+.reminderDate{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.reminderBody p{font:14px/1.5 "Segoe UI",sans-serif; margin:7px 0 16px;color:#715a60}
+.reminderAction{width:100%;font-weight:600;min-height:47px;border-radius:24px;color:var(--rose);border:1px solid var(--rose);padding:9px;text-align:center}
+.reminderSend,.reminderSend:hover{color:white;background:var(--rose)}
+.reminderBody button:disabled{cursor:default;opacity:.55}
+.reminderRow{font-size:14px;border-top:1px solid #eadfdf;padding:8px 0}
+.reminderBody [role=status]{color:#763548;font-weight:600}
+@media(max-width:410px){.reminderDate{grid-template-columns:minmax(0,1fr)}}
+@media print{.reminderTrigger,.reminderDialog{display:none!important}}

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import {
+  Bell,
   House,
   GalleryVerticalEnd,
   Images,
@@ -27,6 +28,7 @@ import {
 
 import { calendar, months, route } from "./planner.mjs";
 
+import Reminders from "./Reminders.jsx";
 import mandala from "./mandala.json";
 const art = [2, 1, 3, 2];
 const colors = ["#af5069", "#deb278", "#72927c", "#89699a", "#47323a"];
@@ -112,12 +114,15 @@ export default function Planner({
   book,
   member,
   showPlans,
+  sendReminder,
   googleLink,
   founder,
 }) {
   const [reading, read] = useState(false);
   const [open, toggle] = useState(false);
   const menuButton = useRef(null);
+  const reminderDialog = useRef(null);
+  const [reminderDate, remind] = useState(null);
   const cardsDialog = useRef(null);
   const [cardUrl, showCard] = useState("");
   function openCards(e) {
@@ -357,6 +362,10 @@ export default function Planner({
           and growth.
         </a>
       </aside>
+      <dialog ref={reminderDialog} className="reminderDialog" aria-labelledby="reminder-title"
+        onClose={() => remind(null)}>
+        <Reminders member={member} send={sendReminder} selectedDate={reminderDate} dialog={reminderDialog} />
+      </dialog>
       <dialog className="plannerDeck" aria-label="Monthly Cards" ref={cardsDialog}
         onClose={() => showCard("")}>
         <button onClick={() => cardsDialog.current.close()}><ChevronLeft /> Back to planner</button>
@@ -384,6 +393,9 @@ export default function Planner({
           </a>
         </header>
         <div className="memberbar">
+          <button className="reminderTrigger" onClick={() => remind({})}>
+            <Bell aria-hidden="true" /> Reminders
+          </button>
           <button onClick={() => viewPlan(true)}>
             {premium
               ? "Premium"
@@ -633,6 +645,9 @@ export default function Planner({
                         <h3>
                           {day} {month}
                         </h3>
+                        <button className="reminderTrigger" onClick={() => remind({
+                          day: "2027-" + String(m + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0"),
+                        })}><Bell aria-hidden="true" /> Set reminder</button>
                         <p>Dates to remember</p>
                         {field(p + "date" + day, "Date notes", 7)}
                       </section>
