@@ -19,8 +19,10 @@ function component(file, edit) {
   return mod.exports.default;
 }
 async function run() {
+  global.ReminderPreview = component("Reminders.jsx",s=>s);
   const Planner = component("Planner.jsx", (s) =>
     s
+      .replace('import Reminders from "./Reminders.jsx";', "const Reminders = global.ReminderPreview;")
       .replace("const [reading, read] = useState(false)", "const [reading, read] = useState(global.readEdition)")
       .replace("useState([0, 0])", "useState(route(global.previewHash))")
       .replace("useState({})", 'useState({"1-0":"AlexandriaLongAccountName"})'),
