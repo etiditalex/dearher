@@ -70,6 +70,8 @@ async function call(
         html.includes('href="/?signup=1"') && html.includes('href="/?login=1"'),
       );
       assert.ok(!html.includes("Plan my week"));
+      assert.match(html, /href="\/\?signup=1&amp;cards=1">Explore the cards/);
+      assert.ok(!html.includes("/cards/january.webp"));
       const photos = html.match(/<img[^>]+src="\/landing\/\d.jpg"/g) || [];
       assert.equal(photos.length, 7);
       assert.equal(new Set(photos.map((x) => x.slice(-6))).size, 7);
@@ -84,7 +86,10 @@ async function call(
   }
   if (path.startsWith("/cards")) {
     const images = require("../app/cards/images.json");
-    if (path === "/cards")
+    if (status === 307) {
+      assert.equal(res.getHeader("location"), "/?signup=1&cards=1");
+      assert.ok(!html.includes("New beginnings") && !html.includes("data:image/webp"));
+    } else if (path === "/cards")
       assert.ok(html.includes(images[0]) && html.includes(images[1]));
     else
       assert.ok(
@@ -123,8 +128,10 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   await call();
   await call("", "", "Create free account", "/?signup=1");
   await call("", "", "Log In", "/?login=1");
-  await call("", "", "New beginnings", "/cards");
-  await call("", "", "Return to January", "/cards?month=2");
+  await call("", "", "name=\"destination\" value=\"cards\"", "/?signup=1&cards=1");
+  await call("", "", "", "/cards", 307);
+  await call("", "dh_session=invalid", "", "/cards?month=1", 307);
+  await call("", "", "", "/cards?month=2", 307);
   let cookie = await call("signup&destination=cards");
   await call("", cookie, "Write your thoughts", "/cards");
   await call("", cookie, "View Premium", "/cards?month=2");

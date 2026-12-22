@@ -109,7 +109,7 @@ async function run() {
  </script>`;
   fs.writeFileSync(
     ".next/viewport-check.html",
-    html.replaceAll('/cards/january.webp','../public/cards/january.webp').replaceAll('/landing/','../public/landing/').replaceAll('="/image', '="../public/image'),
+    html.replaceAll('/landing/','../public/landing/').replaceAll('="/image', '="../public/image'),
   );
   console.log(Object.keys(views).length, "views rendered");
 }
