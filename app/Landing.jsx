@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Images, Mail, PenLine } from "lucide-react";
+import { Flower2, ArrowRight, CalendarDays, Images, Mail, PenLine } from "lucide-react";
 import book from "./book.json";
 import "./landing.css";
 const features = [
@@ -117,7 +117,22 @@ export default function Landing() {
               </p>
             </div>
           </section>
-        <section className="cardProduct"><a href="/cards"><img loading="lazy" src="/cards/january.webp" alt="January card, New beginnings"/></a><div><h2>Monthly Cards</h2><p>Twelve moments to pause in 2027. Read a verse, turn the card over and write what’s on your heart.</p><a className="join" href="/cards">Explore the cards <ArrowRight aria-hidden="true" /></a></div></section></main>
+          <section className="cardProduct">
+            <a href="/?signup=1&cards=1" className="deckCover" aria-label="Sign up for Monthly Cards">
+              <span>DEAR HER</span>
+              <Flower2 aria-hidden="true" />
+              <strong>Monthly<br />Cards</strong>
+              <span>2027</span>
+            </a>
+            <div>
+              <h2>Monthly Cards</h2>
+              <p>Sign up free to open January’s card. Read a verse, flip the card and write what’s on your heart.</p>
+              <a className="join" href="/?signup=1&cards=1">
+                Explore the cards <ArrowRight aria-hidden="true" />
+              </a>
+            </div>
+          </section>
+        </main>
       </div>
       <footer>
         <div className="wrap">

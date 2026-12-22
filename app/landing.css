@@ -518,7 +518,21 @@
   }
 }
 .welcome .cardProduct{display:flex;align-items:center;justify-content:center;gap:clamp(22px,6vw,84px);background:#f6efe5;padding:36px 6%;border-radius:24px;margin:46px auto;text-align:left}
-.welcome .cardProduct img{width:154px;height:auto;box-shadow:0 8px 20px #43321e22;transform:rotate(-5deg)}
+.welcome .cardProduct .deckCover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  color: #21483d;
+  text-align: center;
+  background: #fffaf0;
+  border: 4px double #b29056;
+  box-shadow: 6px 6px #ead0ce, 12px 12px #ced9ca, 10px 14px 20px #43321e22;
+  transform: rotate(-5deg);
+}
+.deckCover span {font-size:11px;letter-spacing:.2em;font-weight:600}
+.deckCover svg {width:36px;height:36px;color:#976c32;stroke-width:1.2}
+.deckCover strong {font:normal 25px/1.1 Georgia,serif}
 .welcome .cardProduct div{max-width:390px}
 .welcome .cardProduct p{margin:16px auto 22px}
 @media(max-width:620px){.welcome .cardProduct{flex-direction:column;text-align:center}.welcome .cardProduct .join{margin:auto}}
