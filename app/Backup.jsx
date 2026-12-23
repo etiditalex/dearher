@@ -1,0 +1,104 @@
+"use client";
+import {useEffect,useRef,useState} from "react";
+import {valid} from "./records.mjs";
+import {sync} from "./actions.mjs";
+const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).join(".");
+export default function Backup({member,data,replace,download,book,ready}){
+  const key="dearher.2027."+member.id;
+  const [enabled,enable]=useState(false),[status,say]=useState(""),[remote,conflict]=useState(null),[offline,offlineSet]=useState(false);
+  const now=useRef(data), busy=useRef(false), dialog=useRef(null);
+  now.current=data;
+  function localOnly(){
+    localStorage.removeItem(key+".sync");enable(false);conflict(null);say("Cloud sync off. Existing backups remain.");
+  }
+  async function accept(copy){
+    if(!valid(copy.data))throw Error();
+    const before=now.current;
+    const text=JSON.stringify(copy.data),hash=await digest(text);
+    if(before!==now.current || !localStorage.getItem(key+".sync")){say("Changes detected. Retry sync.");return;}
+    localStorage.setItem(key,text);
+    localStorage.setItem(key+".base",JSON.stringify({rev:copy.rev,hash}));
+    replace(copy.data);conflict(null);say("Cloud copy restored.");
+  }
+  async function reconcile(force=false){
+    if(!navigator.onLine){say("Offline · reconnect to sync");return;}
+    if(busy.current||!ready||!enabled||(!force&&remote))return;
+    busy.current=true;
+    try{
+      const snapshot=now.current;
+      if(!valid(snapshot)){say("Invalid data. Download a backup before continuing.");return;}
+      const text=JSON.stringify(snapshot);
+      if(localStorage.getItem(key)!==text){say("Local copy changed. Export before reloading.");return;}
+      const hash=await digest(text),base=JSON.parse(localStorage.getItem(key+".base")||"{}");
+      const changed=base.hash!==hash;
+      let rev=base.rev||0;
+      const other=force?remote:await sync(member.id,"load");
+      if(!localStorage.getItem(key+".sync")||now.current!==snapshot||localStorage.getItem(key)!==text)return;
+      if(other.error){say(other.error);return;}
+      if(other.rev!==rev&&!force){
+        if(!other.data){say("Cloud backup missing. Export a copy before reconnecting.");return;}
+        if(changed && JSON.stringify(other.data)!==text && (base.hash||Object.keys(snapshot).some(k=>k!=="1-0")||snapshot["1-0"]!==member.name)){
+          conflict(other);say("Two different copies. Choose one in Backup.");return;
+        }
+        await accept(other);return;
+      }
+      if(!changed&&!force){say("Synced");return;}
+      say("Saving to cloud…");
+      const result=await sync(member.id,"save",other.rev,snapshot);
+      if(result.error){say(result.error);return;}
+      if(result.conflict){conflict(null);say("Another device updated the planner. Retry sync.");return;}
+      localStorage.setItem(key+".base",JSON.stringify({rev:result.rev,hash}));
+      conflict(null);say(now.current===snapshot?"Synced":"Changes pending");
+    }catch{say("Sync paused. Keep this browser copy and retry.");}
+    finally{busy.current=false;}
+  }
+  useEffect(()=>{
+    try{enable(localStorage.getItem(key+".sync")==="yes");offlineSet(JSON.parse(localStorage.getItem("dh.offline")||"null")?.key===key);}catch{}
+  },[key]);
+  useEffect(()=>{
+    if(!enabled||!ready)return;
+    const run=()=>{if(!document.hidden)reconcile()};
+    if(!remote)say("Checking for changes…");
+    const timer=setTimeout(run,1800),poll=setInterval(run,60000);
+    window.addEventListener("offline",run);window.addEventListener("online",run);window.addEventListener("focus",run);
+    return ()=>{clearTimeout(timer);clearInterval(poll);window.removeEventListener("offline",run);window.removeEventListener("online",run);window.removeEventListener("focus",run)};
+  },[enabled,ready,data,remote]);
+  function restore(d){
+    if(!valid(d)||!Object.keys(d).length){say("Choose a valid Dear Her backup.");return;}
+    if(!confirm("Replace this planner with the selected copy? A JSON copy of your current entries will download first."))return;
+    download();localStorage.setItem(key,JSON.stringify(d));replace(d);say("Restored. Check your entries.");
+  }
+  async function offlineMode(){
+    try{
+      if(offline){localStorage.removeItem("dh.offline");offlineSet(false);return;}
+      if(!confirm("On a private device only. Anyone using this browser offline can see your saved pages and notes until sign-out or session expiry."))return;
+      await navigator.serviceWorker.register("/sw.js");
+      await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,12000))]);
+      localStorage.setItem("dh.offline",JSON.stringify({key,book,expires:member.expires}));offlineSet(true);
+    } catch {say("Offline setup failed. Check browser support and available space.");}
+  }
+  return <div className="backupBar">
+    <button onClick={()=>dialog.current.showModal()}>Backup &amp; offline</button>
+    <small role="status">{enabled?status||"Connecting…":"Browser only"}</small>
+    <dialog className="dhTools" ref={dialog} aria-label="Your planner backups">
+      <button onClick={()=>dialog.current.close()}>Close ×</button>
+      <h2>Keep your planner safe</h2>
+      <p>Browser storage can be cleared. Save a private file or sync planner entries, photos and reading marks to your account. Monthly card notes are included when you open this planner. Email cancellation controls stay on this browser.</p>
+      <p role="status">{status}</p>
+      <button onClick={()=>{try{if(enabled)localOnly();else {localStorage.setItem(key+".sync","yes");enable(true);say("Connecting…")}}catch{say("Browser storage unavailable.")}}}>{enabled?"Turn off sync":"Enable cloud sync"}</button>
+      {enabled&&<button onClick={()=>reconcile()}>Sync now</button>}
+      {enabled&&remote&&<div><p>Export this device’s copy before choosing. The other copy will be replaced.</p>
+        <button onClick={()=>accept(remote).catch(()=>say("Cannot restore. Check storage."))}>Use cloud copy</button>
+        <button onClick={()=>reconcile(true)}>Keep this device’s copy</button></div>}
+      <hr/><button onClick={download}>Download JSON backup</button>
+      <label>Restore a backup<input type="file" accept=".json" onChange={async e=>{
+        const f=e.target.files[0];e.target.value="";if(!f)return;
+        try{if(f.size>12000000)throw Error();restore(JSON.parse(await f.text()))}catch{say("Cannot restore. Check the backup file and device storage.")}
+      }}/></label>
+      {enabled&&!remote&&<button onClick={async()=>{try{const old=await sync(member.id,"previous");if(old.data)restore(old.data);else say("No earlier backup found.")}catch{say("Cannot load previous version.")}}}>Restore previous cloud version</button>}
+      <hr/><button onClick={offlineMode}>{offline?"Remove offline access":"Save pages for offline use"}</button>
+      <p>Open Dear Her from the home screen to read and edit prompts offline. Reopen online to sync. Photos, cards and reminders require the full app.</p>
+      <a href="/?print=1#help">Support &amp; privacy</a>
+    </dialog>
+  </div>
+}

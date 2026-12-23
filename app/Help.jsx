@@ -1,0 +1,40 @@
+"use client";
+import {useState} from "react";
+import {help} from "./actions.mjs";
+export default function Help(){
+  const [response,show]=useState(""),[busy,wait]=useState(false);
+  async function send(e){
+    e.preventDefault();const form=e.currentTarget;
+    wait(true);
+    try{
+      const res=await help(Object.fromEntries(new FormData(form)));
+      if(res.ref){form.reset();show("Request received · "+res.ref+". We’ll reply by email.");}
+      else show(res.error);
+    }catch{show("Unable to confirm receipt. Please retry.");}
+    finally{wait(false)}
+  }
+  return <section id="help">
+    <h2>Choose your edition</h2>
+    <div className="dhOptions">
+      <div><h3>Free</h3><p>Set your vision, write a letter and try January’s plans and monthly card.</p><a href="/?signup=1">Start free →</a></div>
+      <div><h3>Premium · Quote on request</h3><p>Open all twelve months, cards, life areas and the year-end review. Sign in, choose Explore Premium and request your quote.</p><a href="/?login=1">Sign in →</a></div>
+      <div><h3>Print · KSh 3,000</h3><p>A personalised 2027 planner with monthly cards. Delivery quoted separately.</p><a href="#print">Order a copy →</a></div>
+    </div>
+    <h2>From the founder</h2>
+    <p>Esther Kibandi created Dear Her to give women a place to pray, plan and reflect. Start with one question from the planner.</p>
+    <blockquote>What do I give myself permission to do?</blockquote>
+    <h2>Help &amp; policies</h2>
+    <details><summary>How do payments and delivery work?</summary><p>Requests go to our team. We contact you directly to confirm your order, payment instructions, delivery fees and timing. Check the cover spelling before confirming. Premium opens after payment verification. No money is collected on this site.</p></details>
+    <details><summary>Terms, changes and refunds</summary><p>Each digital edition is for personal use. Keep your login private and ask before redistributing material. Request a change, cancellation or refund below with your reference. Tell us promptly about printing errors, damage or access problems. We’ll review your request and explain the options before proceeding. Confirm applicable terms before paying.</p></details>
+    <details><summary>Privacy and account deletion</summary><p>We use account details for access, contact details for orders and support, and Resend for account emails and scheduled reminders. Google sign-in and calendar links are optional. Journal data starts in this browser. Enabling sync sends planner entries and images to private account storage hosted on Supabase. Turning it off leaves existing backups in place. Open the planner to include card notes in backups. Reminder controls stay on this device. Downloaded backups can be read by anyone with the file.</p><p>To request access, corrections or deletion, use your registered email below. We’ll verify ownership before acting. Clear browser data separately on shared devices after exporting your work.</p></details>
+    <details><summary>Can I use Dear Her offline?</summary><p>On a private device open Backup &amp; offline and save pages for offline use. Add the website to your home screen from your browser menu. Open it online again before your session expires. Reconnect to sync if enabled.</p></details>
+    <form onSubmit={send}>
+      <h3>Contact support</h3>
+      <label>Reply email<input type="email" required autoComplete="email" maxLength={254} name="email"/></label>
+      <label>How can we help?<textarea name="message" required maxLength={1000} rows={4}/></label>
+      <small>Include your reference if you have one. Never share passwords, PINs or payment card details.</small>
+      <button className="join" disabled={busy}>{busy?"Sending…":"Send request"}</button>
+      <p role="status">{response}</p>
+    </form>
+  </section>
+}

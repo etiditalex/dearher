@@ -34,7 +34,7 @@ function Join() {
     </a>
   );
 }
-export default function Landing({ printEdition }) {
+export default function Landing({ printEdition, help }) {
   return (
     <div className="welcome">
       <div className="wrap">
@@ -134,6 +134,7 @@ export default function Landing({ printEdition }) {
               </a>
             </div>
           </section>
+        {help}
         </main>
       </div>
       <footer>
@@ -156,12 +157,12 @@ export default function Landing({ printEdition }) {
           </div>
           <div>
             <strong>Help</strong>
+            <a href="#help">Support &amp; policies</a>
             <a href="/?reset=1">Reset password</a>
             <details>
               <summary>Where are my notes?</summary>
               <p>
-                Entries and photos stay in your browser. Export your data before
-                clearing it or switching devices.
+                Planner entries start on this browser. Turn on cloud sync under Backup &amp; offline, or export a JSON file and restore it on another device. Open the planner after writing a card note to include it in your backup.
               </p>
             </details>
           </div>

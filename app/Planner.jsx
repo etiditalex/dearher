@@ -28,6 +28,9 @@ import {
 
 import { calendar, months, route } from "./planner.mjs";
 
+import Backup from "./Backup.jsx";
+import Reader from "./Reader.jsx";
+import Wellbeing from "./Wellbeing.jsx";
 import Reminders from "./Reminders.jsx";
 import mandala from "./mandala.json";
 const art = [2, 1, 3, 2];
@@ -68,7 +71,7 @@ function Sketch({ id, data, save }) {
       <div className="row">
         {colors.map((c) => (
           <button
-            aria-label={"Paint " + c}
+            aria-pressed={color===c} aria-label={"Paint " + c}
             key={c}
             style={{
               background: c,
@@ -82,7 +85,7 @@ function Sketch({ id, data, save }) {
             {color === c ? "✓" : ""}
           </button>
         ))}
-        <button onClick={() => save("")}>Clear</button>
+        <button onClick={() => {if(confirm("Clear this drawing?"))save("")}}>Clear</button>
       </div>
       <div className="sketch">
         {id === 24 ? (
@@ -119,6 +122,7 @@ export default function Planner({
   founder,
 }) {
   const [reading, read] = useState(false);
+  const [textMode,mode]=useState(false),[focus,setFocus]=useState(false);
   const [open, toggle] = useState(false);
   const menuButton = useRef(null);
   const reminderDialog = useRef(null);
@@ -152,7 +156,7 @@ export default function Planner({
   }, [open]);
   useEffect(() => {
     const expire = () => {
-      if (Date.now() >= member.expires) location.replace("/?login=1");
+      if (Date.now() >= member.expires) {try{localStorage.removeItem("dh.offline")}catch{} location.replace("/?login=1");}
     };
     const timer = setInterval(expire, 30000);
     const channel =
@@ -176,6 +180,16 @@ export default function Planner({
     [day, choose] = useState(1),
     [ready, init] = useState(false),
     [status, report] = useState("Opening planner…");
+  const cardPrefix="dearher:cards:2027:"+member.id+":";
+  useEffect(()=>{
+    function pull(e){
+      if(!e.key?.startsWith(cardPrefix))return;
+      const n=Number(e.key.slice(cardPrefix.length));
+      if(n>=1&&n<=12)setData(d=>({...d,["card"+n]:e.newValue||""}));
+    }
+    window.addEventListener("storage",pull);
+    return ()=>window.removeEventListener("storage",pull);
+  },[cardPrefix]);
   useEffect(() => {
     function load() {
       setRoute(route(location.hash));
@@ -187,9 +201,14 @@ export default function Planner({
     load();
     window.addEventListener("hashchange", load);
     try {
+      const cards={};
+      for(let i=1;i<=12;i++){
+        const note=localStorage.getItem(cardPrefix+i);
+        if(note!==null)cards["card"+i]=note;
+      }
       setData({
         "1-0": member.name === "Reader" ? "" : member.name,
-        ...JSON.parse(localStorage.getItem(key) || "{}"),
+        ...JSON.parse(localStorage.getItem(key) || "{}"),...cards,
       });
       init(true);
     } catch {
@@ -201,6 +220,10 @@ export default function Planner({
     if (!ready) return;
     try {
       localStorage.setItem(key, JSON.stringify(data));
+      for(let i=1;i<=12;i++){
+        const value=data["card"+i];
+        if(value!==undefined&&localStorage.getItem(cardPrefix+i)!==value)localStorage.setItem(cardPrefix+i,value);
+      }
       report("Saved on this browser");
     } catch {
       report("Storage full · export before leaving");
@@ -306,7 +329,7 @@ export default function Planner({
   );
   return (
     <div
-      className="shell"
+      className={focus&&reading&&textMode&&!locked&&!plans?"shell readingFocus":"shell"}
       onKeyDown={(e) => {
         if (e.key === "Escape") toggle(false);
       }}
@@ -409,6 +432,7 @@ export default function Planner({
             action="/account"
             method="post"
             onSubmit={() => {
+              try{localStorage.removeItem("dh.offline")}catch{}
               if (typeof BroadcastChannel === "function")
                 new BroadcastChannel("dearher").postMessage("logout");
             }}
@@ -417,12 +441,14 @@ export default function Planner({
             <button>Sign out</button>
           </form>
         </div>
+        <Backup member={member} data={data} ready={ready} book={book} replace={setData} download={download}/>
         {founder && !plans && (
           <div className="editionBar">
             <a className="plannerCards" href={cardHref} onClick={openCards}>
               <GalleryVerticalEnd aria-hidden="true" /> Monthly Cards
             </a>
-            <button aria-pressed={reading} onClick={() => read(!reading)}>
+            <button aria-pressed={reading&&textMode} onClick={()=>{mode(true);read(true);setFocus(false);if(!reading&&!p&&book[data.lastRead]?.length>1)location.hash=url(+data.lastRead)}}>{!reading&&!p&&Number(data.lastRead)>0?"Resume reading":"Reading mode"}</button>
+            <button aria-pressed={reading&&!textMode} onClick={() => {mode(false);read(!reading);setFocus(false)}}>
               <BookOpen /> {reading ? "Interactive planner" : "Founder Edition"}
             </button>
             {reading && (
@@ -460,7 +486,7 @@ export default function Planner({
             </h1>
             <p>
               {pending
-                ? "Your free edition is still available while the owner reviews your request. Refresh after approval."
+                ? "Watch your email for a private quote and payment details. Keep using Free until payment is verified, then refresh."
                 : member.email}
             </p>
             {plans && googleLink}
@@ -486,8 +512,8 @@ export default function Planner({
                     <input type="hidden" name="mode" value="upgrade" />
                     <button className="btn">Request Premium →</button>
                     <p>
-                      No payment taken. The owner reviews your request and
-                      account email.
+                      We email a private quote and payment details to your
+                      account email. Access opens after staff verify payment. No online charge.
                     </p>
                   </form>
                 ) : (
@@ -500,7 +526,7 @@ export default function Planner({
           </section>
         ) : (
           <article key={p + "-" + m}>
-            {reading && founder ? (
+            {reading && textMode ? <Reader book={book} p={p} order={order} data={data} set={set} mode={mode} url={url} member={member} focus={focus} setFocus={setFocus}/> : reading && founder ? (
               <div className="founderView">
                 <h1 className="editionTitle">
                   {p ? title : "Dear Her · Becoming Her Best Self"}
@@ -526,6 +552,7 @@ export default function Planner({
                   </div>
                   <img alt="" src="/image2.png" />
                 </div>
+                <Wellbeing data={data} set={set} m={m} month={month} calendar={calendar} book={book} start={start}/>
                 <div className="row month">
                   <h2>{month} 2027</h2>
                   {picker}
@@ -630,7 +657,7 @@ export default function Planner({
                         ))}
                         {calendar(m).map(({ day: d, col }) => (
                           <button
-                            key={d}
+                            key={d} aria-label={d+" "+month+" 2027"} aria-pressed={day===d}
                             style={{ gridColumn: col }}
                             className={
                               (day === d ? "on " : "") +
@@ -762,7 +789,7 @@ export default function Planner({
           </article>
         )}
         <footer>
-          <span role="status">{status}</span>
+          <span role="status">{status}</span><a href="/?print=1#help">Help &amp; policies</a>
           <button onClick={download}>
             <Download /> Export data
           </button>

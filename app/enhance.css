@@ -1,0 +1,37 @@
+.dhOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin:24px auto 48px;text-align:left}
+.dhOptions>div,#help form{padding:clamp(16px,3vw,28px);border-radius:20px;background:#f7f4ef}
+#help p{max-width:64ch;margin:14px auto}
+#help h3{margin:0}
+#help blockquote{font:italic 1.35em Georgia;margin:24px auto 56px}
+#help details,#help form{max-width:680px;margin:auto;text-align:left}
+#help details{border-bottom:1px solid #ddd;padding-block:6px}
+#help summary,.dhHabit summary{font-weight:600;cursor:pointer;min-height:44px}
+#help form{margin-top:26px;display:grid;gap:14px}
+#help label,.dhHabit label,.dhTools label{display:grid;gap:6px;min-width:0}
+#help input,#help textarea,.dhHabit input:not([type=checkbox]),.dhHabit select,.dhTools input,.dhTools select{font:inherit;font-size:16px;width:100%;max-width:100%;min-width:0;min-height:44px;background:white;color:#302426;border:1px solid #a99790;border-radius:10px;padding:10px}
+#help a,#help summary{min-height:48px}
+#help a,.backupBar button,.dhTools a{font-weight:600;text-decoration:underline;text-underline-offset:3px;display:inline-block;padding-block:11px}
+.shell .memberbar,.shell .editionBar,.backupBar,.readActions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.backupBar{font-size:14px;margin-bottom:12px;color:#653746}
+.dhTools{background:#fffaf6;color:#402d34;width:min(94vw,480px);max-height:86dvh;border:0;border-radius:22px;padding:22px;font:16px/1.5 system-ui;overflow:auto;overflow-wrap:anywhere}
+.dhTools::backdrop{background:#21181b88}
+.dhTools button,.readActions button{background:#f2e2dc;color:#512838;border-radius:24px;font:600 14px/1.3 system-ui;padding:10px 15px;min-height:44px;margin:3px 2px}
+.dhTools a,.dhTools label{display:block;margin-block:8px}
+.dhTools h2{font-size:24px}
+.dhRead{border-radius:20px;padding:clamp(15px,4vw,44px);max-width:770px;margin:auto;background:#fff;color:#35252b;overflow-wrap:anywhere}
+.dhRead.sepia{background:#f1e3c5;color:#392910}
+.dhRead.night{background:#20232c;color:#fff6e9}
+.dhRead h1{font:normal 1.65em/1.2 Georgia;color:inherit;margin-block:1em}
+.dhRead .passage{display:block;width:100%;font:inherit;line-height:inherit;color:inherit;text-align:left;margin:1em 0;white-space:pre-wrap;min-height:44px}
+.dhRead .passage[aria-pressed=true]{background:#ffe49c;color:#362315;border-radius:6px}
+.readActions button[aria-pressed=true]{background:#5c2c42;color:white}
+.dhRead blockquote{white-space:pre-wrap;margin:0;border-left:3px solid #af8a75;padding-left:15px}
+.readingFocus :is(aside,.dock,header,.memberbar,.editionBar,.backupBar,footer){display:none!important}
+.shell.readingFocus{display:block}
+.shell.readingFocus main{margin:auto;max-width:850px;width:100%;padding:14px}
+.dhHabit{margin-block:20px}
+.dhHabit label{margin-block:12px}
+.dhHabit label:has([type=checkbox]){display:flex;align-items:center;min-height:44px}
+.dhHabit progress{max-width:100%}
+@media print{.backupBar,.readActions,.dhRead small{display:none!important}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
