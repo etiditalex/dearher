@@ -4,8 +4,41 @@ import { attempt, recoveryCode } from "./storage.mjs";
 const address = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 const sender = () =>
   process.env.RESEND_FROM_EMAIL?.trim() || "hello@dearher.africa";
+const escapeHtml = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
 export function mailEnabled() {
   return Boolean(process.env.RESEND_API_KEY?.trim() && address.test(sender()));
+}
+
+async function sendResend(kind, payload, idempotencyKey) {
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        Authorization: "Bearer " + process.env.RESEND_API_KEY.trim(),
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey,
+      },
+      body: JSON.stringify({
+        from: "Dear Her <" + sender() + ">",
+        ...payload,
+      }),
+    });
+    if (!response.ok) console.error("Resend rejected", kind, response.status);
+    return response.ok;
+  } catch {
+    console.error("Resend request failed", kind);
+    return false;
+  }
 }
 
 function message(code) {
@@ -72,4 +105,101 @@ export async function readerEmail(kind, raw) {
       console.error("Reader email failed", kind);
     return false;
   }
+}
+
+function orderMessage(order, isAdmin) {
+  const subtotal = "KSh " + Number(order.subtotal).toLocaleString("en-KE");
+  const cover = order.cover || "None requested";
+  const rows = [
+    ["Reference", order.ref],
+    ...(isAdmin
+      ? [
+          ["Customer", order.name],
+          ["Email", order.email],
+        ]
+      : []),
+    ["Phone", order.phone],
+    ["Delivery town", order.town],
+    ["Quantity", order.qty + " × Dear Her 2027 Print Edition"],
+    ["Cover name(s)", cover],
+    ["Subtotal", subtotal + " (before delivery)"],
+  ];
+  const subject = isAdmin
+    ? "New Dear Her print order · " + order.ref
+    : "Dear Her print order received · " + order.ref;
+  const title = isAdmin
+    ? "New physical copy order"
+    : "We received your print order";
+  const intro = isAdmin
+    ? "A new Dear Her 2027 physical copy order has been captured in the admin dashboard."
+    : "Thank you, " +
+      order.name +
+      ". We’ve received your request for the Dear Her 2027 physical planner and will contact you to confirm delivery and share payment details. No payment has been taken.";
+  const url = isAdmin
+    ? "https://dearher.africa/admin?inbox=1"
+    : "https://dearher.africa/#print";
+  const label = isAdmin ? "Open Print & support inbox" : "Visit Dear Her";
+  const footer = isAdmin
+    ? "Contact the customer directly and verify payment before marking the order paid."
+    : "Keep your order reference (" +
+      order.ref +
+      ") handy when we reach out. If you didn’t place this order, you can ignore this email.";
+  const detailsText = rows.map(([k, v]) => k + ": " + v).join("\n");
+  const detailsHtml = rows
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:6px 12px 6px 0;color:#685d62;vertical-align:top;white-space:nowrap">${escapeHtml(k)}</td><td style="padding:6px 0;font-weight:600">${escapeHtml(v)}</td></tr>`,
+    )
+    .join("");
+  return {
+    subject,
+    text: [title, intro, detailsText, label + " — " + url, footer, "Dear Her"].join(
+      "\n\n",
+    ),
+    html: `<div style="background:#fcf6f2;padding:28px 16px;color:#402d34;font:16px/1.6 Arial,sans-serif"><div style="max-width:520px;margin:auto;background:white;padding:28px;border-radius:16px"><strong style="letter-spacing:3px;color:#865164">DEAR HER</strong><h1 style="font:28px Georgia,serif">${escapeHtml(title)}</h1><p>${escapeHtml(intro)}</p><table style="width:100%;border-collapse:collapse;background:#fcf6f2;border-radius:12px;padding:14px 16px;margin:18px 0;font-size:14px"><tbody>${detailsHtml}</tbody></table><p><a style="display:inline-block;background:#703d50;color:white;padding:12px 20px;border-radius:24px;text-decoration:none" href="${url}">${escapeHtml(label)}</a></p><p style="font-size:13px;color:#685d62">${escapeHtml(footer)}</p></div></div>`,
+  };
+}
+
+export async function printOrderEmail(order) {
+  if (!mailEnabled() || !order?.ref) return { customer: false, admin: false };
+  const customerEmail = String(order.email || "").trim().toLowerCase();
+  const adminEmail = (
+    process.env.DH_ORDERS_EMAIL ||
+    process.env.DH_ADMIN_EMAIL ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  const key = (role, to) =>
+    createHash("sha256")
+      .update("print:" + role + ":" + order.ref + ":" + to)
+      .digest("hex");
+  const validCustomer =
+    address.test(customerEmail) && customerEmail.length <= 254;
+  const validAdmin = address.test(adminEmail) && adminEmail.length <= 254;
+  const [customer, admin] = await Promise.all([
+    validCustomer
+      ? sendResend(
+          "print-customer",
+          {
+            to: [customerEmail],
+            ...(validAdmin ? { reply_to: adminEmail } : {}),
+            ...orderMessage({ ...order, email: customerEmail }, false),
+          },
+          key("customer", customerEmail),
+        )
+      : false,
+    validAdmin
+      ? sendResend(
+          "print-admin",
+          {
+            to: [adminEmail],
+            ...(validCustomer ? { reply_to: customerEmail } : {}),
+            ...orderMessage({ ...order, email: customerEmail }, true),
+          },
+          key("admin", adminEmail),
+        )
+      : false,
+  ]);
+  return { customer, admin };
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readerEmail, mailEnabled } from "../app/mail.mjs";
+import { readerEmail, printOrderEmail, mailEnabled } from "../app/mail.mjs";
 import { auth, resetPassword, user } from "../app/storage.mjs";
 process.env.DEARHER_DB = ":memory:";
 process.env.DEARHER_STORAGE = "local";
@@ -52,4 +52,57 @@ test("Provider rejection returns false without exposing the code", async (t) => 
     "welcome",
     403,
   ]);
+});
+test("Physical copy orders email both customer and admin via Resend with escaped details", async (t) => {
+  const originalAdmin = process.env.DH_ADMIN_EMAIL;
+  const originalOrders = process.env.DH_ORDERS_EMAIL;
+  delete process.env.DH_ORDERS_EMAIL;
+  process.env.RESEND_API_KEY = "test-only";
+  process.env.DH_ADMIN_EMAIL = "owner@dearher.africa";
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push({ url, ...options, body: JSON.parse(options.body) });
+    return Response.json({ id: "order-mail" });
+  });
+  try {
+    const sample = {
+      ref: "DH-1234567890",
+      name: "Amina <Test>",
+      email: "Customer@Example.org",
+      phone: "+254712345678",
+      town: "Nairobi",
+      qty: 2,
+      cover: "Amina, Grace & Joy",
+      subtotal: 6000,
+    };
+    assert.deepEqual(await printOrderEmail(sample), {
+      customer: true,
+      admin: true,
+    });
+    assert.equal(calls.length, 2);
+    const customerCall = calls.find((c) => c.body.to[0] === "customer@example.org");
+    const adminCall = calls.find((c) => c.body.to[0] === "owner@dearher.africa");
+    assert.ok(customerCall && adminCall);
+    assert.equal(customerCall.body.reply_to, "owner@dearher.africa");
+    assert.equal(adminCall.body.reply_to, "customer@example.org");
+    assert.match(customerCall.body.subject, /DH-1234567890/);
+    assert.match(adminCall.body.subject, /DH-1234567890/);
+    assert.ok(customerCall.body.html.includes("Amina &lt;Test&gt;"));
+    assert.ok(!customerCall.body.html.includes("Amina <Test>"));
+    assert.ok(adminCall.body.html.includes("https://dearher.africa/admin?inbox=1"));
+    assert.notEqual(
+      customerCall.headers["Idempotency-Key"],
+      adminCall.headers["Idempotency-Key"],
+    );
+    delete process.env.DH_ADMIN_EMAIL;
+    assert.deepEqual(await printOrderEmail(sample), {
+      customer: true,
+      admin: false,
+    });
+  } finally {
+    if (originalAdmin === undefined) delete process.env.DH_ADMIN_EMAIL;
+    else process.env.DH_ADMIN_EMAIL = originalAdmin;
+    if (originalOrders === undefined) delete process.env.DH_ORDERS_EMAIL;
+    else process.env.DH_ORDERS_EMAIL = originalOrders;
+  }
 });

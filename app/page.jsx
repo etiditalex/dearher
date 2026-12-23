@@ -39,7 +39,7 @@ export default async function Page({ searchParams }) {
       />
     );
   }
-  if (!q.signup && !q.login && !q.reset && !q.error) return <Landing help={<Help/>} printEdition={<Print submitOrder={order} />} />;
+  if (!q.signup && !q.login && !q.reset && !q.error) return <Landing help={<Help/>} printEdition={<Print submitOrder={order} defaultEmail={member?.email || ""} />} />;
   const automated = !!q.reset && mailEnabled(),
     recover = automated && !!q.request,
     reset = !!q.reset,

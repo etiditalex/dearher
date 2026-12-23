@@ -22,7 +22,7 @@ export default async function Inbox({page,notice}){
       <small>{r.ref} · {when(r.created)}</small>
       <h2>{r.kind} · {r.state}</h2>
       {r.kind==="Print"?<>
-        <b>{r.name} · <a href={"tel:"+r.phone}>{r.phone}</a> · {r.town}</b>
+        <b>{r.name} · <a href={"tel:"+r.phone}>{r.phone}</a>{r.email && <> · <a href={"mailto:"+encodeURIComponent(r.email)}>{r.email}</a></>} · {r.town}</b>
         <p>{r.qty} × 2027 package · KSh {r.subtotal.toLocaleString("en-KE")} before delivery</p>
         <p>Cover names · {r.cover||"None requested"}</p>
       </>:<><a href={"mailto:"+encodeURIComponent(r.email)}>{r.email}</a><p>{r.message}</p></>}
