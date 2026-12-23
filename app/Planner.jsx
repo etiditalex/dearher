@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 
 import { calendar, months, route } from "./planner.mjs";
+import { founderLayout } from "./founder-layout.mjs";
 
 import Backup from "./Backup.jsx";
 import Reader from "./Reader.jsx";
@@ -196,6 +197,388 @@ function Sketch({ id, data, save }) {
   );
 }
 
+function FounderInteractive({
+  founder,
+  book,
+  p,
+  m,
+  month,
+  position,
+  title,
+  data,
+  set,
+  day,
+  choose,
+  remind,
+  photo,
+  photoError,
+}) {
+  const svg = founder.pages[p];
+  const layout = founderLayout(svg, book[p], p, founder.viewBox);
+  const canvasRef = useRef(null),
+    [color, pick] = useState(palette[0][0]),
+    [size, setSize] = useState(12),
+    [erasing, setErasing] = useState(false),
+    [history, setHistory] = useState([]);
+  const artData = layout.kind === "colouring" ? data["art" + p] : null;
+
+  useEffect(() => {
+    setHistory([]);
+  }, [p]);
+
+  useEffect(() => {
+    if (layout.kind !== "colouring" || !canvasRef.current) return;
+    const c = canvasRef.current,
+      ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, c.width, c.height);
+    if (artData) {
+      const im = new Image();
+      im.onload = () => ctx.drawImage(im, 0, 0);
+      im.src = artData;
+    }
+  }, [layout.kind, artData, p]);
+
+  function draw(e, startStroke) {
+    const c = e.currentTarget,
+      r = c.getBoundingClientRect(),
+      ctx = c.getContext("2d"),
+      x = ((e.clientX - r.left) * c.width) / r.width,
+      y = ((e.clientY - r.top) * c.height) / r.height;
+    ctx.globalCompositeOperation = erasing ? "destination-out" : "source-over";
+    ctx.lineWidth = erasing ? size * 1.8 : size;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = color;
+    if (startStroke) {
+      setHistory((old) => [...old.slice(-14), artData || ""]);
+      c.setPointerCapture(e.pointerId);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 0.1, y);
+      ctx.stroke();
+    } else if (c.hasPointerCapture(e.pointerId)) {
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    }
+  }
+
+  function undo() {
+    if (!history.length) return;
+    const previous = history.at(-1);
+    setHistory((old) => old.slice(0, -1));
+    set("art" + p, previous);
+  }
+
+  const actionsDone =
+    layout.kind === "actions"
+      ? layout.boxes.filter(
+          (b) => data[p + "-" + b.i]?.trim() && data[p + "-" + b.i + "done"],
+        ).length
+      : 0;
+
+  return (
+    <div className="founderView">
+      <h1 className="editionTitle">
+        {p ? title : "Dear Her · Becoming Her Best Self"}
+      </h1>
+      {layout.kind === "colouring" ? (
+        <div className="row sketchTools founderTools">
+          <div className="sketchGroup" role="group" aria-label="Colours">
+            {palette.map(([c, label]) => (
+              <button
+                type="button"
+                aria-pressed={!erasing && color === c}
+                aria-label={"Paint " + label}
+                title={label}
+                key={c}
+                style={{
+                  background: c,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 40,
+                  color: "white",
+                }}
+                onClick={() => {
+                  setErasing(false);
+                  pick(c);
+                }}
+              >
+                {!erasing && color === c ? "✓" : ""}
+              </button>
+            ))}
+          </div>
+          <div className="sketchGroup" role="group" aria-label="Brush size">
+            {brushes.map(([n, label]) => (
+              <button
+                type="button"
+                key={n}
+                className={"toolChip" + (size === n ? " on" : "")}
+                aria-pressed={size === n}
+                onClick={() => setSize(n)}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={"toolChip" + (erasing ? " on" : "")}
+              aria-pressed={erasing}
+              onClick={() => setErasing(!erasing)}
+            >
+              <Eraser size={15} aria-hidden="true" /> Eraser
+            </button>
+            <button
+              type="button"
+              className="toolChip"
+              disabled={!history.length}
+              onClick={undo}
+            >
+              <Undo2 size={15} aria-hidden="true" /> Undo
+            </button>
+            <button
+              type="button"
+              className="toolChip"
+              onClick={() => {
+                if (confirm("Clear this drawing?")) {
+                  setHistory((old) => [...old.slice(-14), artData || ""]);
+                  set("art" + p, "");
+                }
+              }}
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="founderHint">
+          {layout.kind === "static"
+            ? p === 0
+              ? "Original 2027 Founder Edition · Flip to the next page or choose any section to write directly on the pages."
+              : "Original 2027 Founder Edition"
+            : layout.kind === "calendar"
+              ? "Click any date on the calendar, then write on the lines below."
+              : layout.kind === "actions"
+                ? `Write directly in each week’s box and tick when done · ${actionsDone} of ${layout.boxes.length} completed`
+                : "Click any line to write directly on the original page."}
+        </p>
+      )}
+      <div className="founderStage">
+        <svg
+          className="founderPage"
+          viewBox={founder.viewBox}
+          aria-label={"Founder Edition page " + (position + 1)}
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+        {layout.kind === "prompts" &&
+          layout.fields.map((f) => {
+            const k = p + "-" + f.i;
+            return (
+              <textarea
+                key={k}
+                className="founderInput"
+                aria-label={f.label}
+                placeholder="Write here…"
+                value={data[k] || ""}
+                onChange={(e) => set(k, e.target.value)}
+                style={{
+                  left: f.left + "%",
+                  top: f.top + "%",
+                  width: f.width + "%",
+                  height: f.height + "%",
+                  "--step": f.stepCqw + "cqw",
+                }}
+              />
+            );
+          })}
+        {layout.kind === "actions" &&
+          layout.boxes.map((box) => {
+            const k = p + "-" + box.i;
+            const checked = !!data[k]?.trim() && !!data[k + "done"];
+            return (
+              <div key={k} className="founderActionWrap">
+                <label
+                  className="founderCheck"
+                  style={{
+                    left: box.check.left + "%",
+                    top: box.check.top + "%",
+                    width: box.check.width + "%",
+                    height: box.check.height + "%",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    aria-label={"Complete week " + (box.i + 1)}
+                    disabled={!data[k]?.trim()}
+                    checked={checked}
+                    onChange={(e) => set(k + "done", e.target.checked)}
+                  />
+                  <span>
+                    <Check size={13} />
+                  </span>
+                </label>
+                <textarea
+                  className={
+                    "founderInput founderActionInput" +
+                    (checked ? " isDone" : "")
+                  }
+                  aria-label={box.label}
+                  placeholder="Add this week’s main action…"
+                  value={data[k] || ""}
+                  onChange={(e) => set(k, e.target.value)}
+                  style={{
+                    left: box.input.left + "%",
+                    top: box.input.top + "%",
+                    width: box.input.width + "%",
+                    height: box.input.height + "%",
+                    "--step": box.input.stepCqw + "cqw",
+                  }}
+                />
+              </div>
+            );
+          })}
+        {layout.kind === "calendar" && (
+          <>
+            {layout.cells.map((cell) => {
+              const note = data[p + "date" + cell.day]?.trim() || "";
+              const active = day === cell.day;
+              return (
+                <button
+                  type="button"
+                  key={cell.day}
+                  className={
+                    "founderDay" +
+                    (active ? " isSelected" : "") +
+                    (note ? " hasNote" : "")
+                  }
+                  aria-label={cell.day + " " + month + " 2027"}
+                  aria-pressed={active}
+                  onClick={() => choose(cell.day)}
+                  style={{
+                    left: cell.left + "%",
+                    top: cell.top + "%",
+                    width: cell.width + "%",
+                    height: cell.height + "%",
+                  }}
+                >
+                  {note && <span className="founderDayPreview">{note}</span>}
+                </button>
+              );
+            })}
+            {layout.notes && (
+              <>
+                <div
+                  className="founderCalMeta"
+                  style={{
+                    left: layout.notes.headerLeftPct + "%",
+                    top: layout.notes.headerTopPct + "%",
+                    width: layout.notes.headerWidthPct + "%",
+                  }}
+                >
+                  <span>
+                    {day} {month}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      remind({
+                        day:
+                          "2027-" +
+                          String(m + 1).padStart(2, "0") +
+                          "-" +
+                          String(day).padStart(2, "0"),
+                      })
+                    }
+                  >
+                    <Bell aria-hidden="true" /> Remind
+                  </button>
+                </div>
+                <textarea
+                  className="founderInput"
+                  aria-label={`Dates to remember for ${day} ${month}`}
+                  placeholder={`Write notes for ${day} ${month}…`}
+                  value={data[p + "date" + day] || ""}
+                  onChange={(e) => set(p + "date" + day, e.target.value)}
+                  style={{
+                    left: layout.notes.left + "%",
+                    top: layout.notes.top + "%",
+                    width: layout.notes.width + "%",
+                    height: layout.notes.height + "%",
+                    "--step": layout.notes.stepCqw + "cqw",
+                  }}
+                />
+              </>
+            )}
+          </>
+        )}
+        {layout.kind === "colouring" && (
+          <canvas
+            ref={canvasRef}
+            width="600"
+            height="900"
+            className="founderCanvas"
+            aria-label={"Colouring canvas for " + title}
+            onPointerDown={(e) => draw(e, true)}
+            onPointerMove={(e) => draw(e, false)}
+            onLostPointerCapture={(e) =>
+              set("art" + p, e.currentTarget.toDataURL())
+            }
+            style={{
+              left: layout.canvas.left + "%",
+              top: layout.canvas.top + "%",
+              width: layout.canvas.width + "%",
+              height: layout.canvas.height + "%",
+            }}
+          />
+        )}
+      </div>
+      {p === 4 && (
+        <section className="paper founderVisionPhotos">
+          <div className="row">
+            <h3>Vision board photos</h3>
+            <span>Synced with your vision board</span>
+          </div>
+          {photoError && (
+            <p role="alert" className="inlineAlert">
+              {photoError}
+            </p>
+          )}
+          <div className="founderPhotoRow">
+            {book[4].slice(2).map((label, i) => {
+              const k = "photo" + i;
+              return (
+                <div key={label} className="founderPhotoCard">
+                  <img alt="" src={data[k] || "/image" + art[i] + ".png"} />
+                  <strong>{label}</strong>
+                  <div className="founderPhotoActions">
+                    <label className="upload">
+                      <Plus size={15} />
+                      {data[k] ? "Change" : "Add"}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(e) => photo(e, k)}
+                      />
+                    </label>
+                    {data[k] && (
+                      <button
+                        type="button"
+                        className="toolChip"
+                        onClick={() => set(k, "")}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
 export default function Planner({
   book,
   member,
@@ -335,6 +718,10 @@ export default function Planner({
       };
       setData(saved);
       if (saved["1-0"]) setProfileName(saved["1-0"]);
+      if (founder && localStorage.getItem("dh.view." + member.id) === "founder") {
+        mode(false);
+        read(true);
+      }
       init(true);
     } catch {
       report("Storage unavailable · export before leaving");
@@ -744,6 +1131,9 @@ export default function Planner({
                   mode(false);
                   read(false);
                   setFocus(false);
+                  try {
+                    localStorage.setItem("dh.view." + member.id, "interactive");
+                  } catch {}
                 }}
               >
                 Interactive
@@ -754,6 +1144,9 @@ export default function Planner({
                   mode(false);
                   read(true);
                   setFocus(false);
+                  try {
+                    localStorage.setItem("dh.view." + member.id, "founder");
+                  } catch {}
                 }}
               >
                 <BookOpen aria-hidden="true" /> Founder Edition
@@ -993,17 +1386,45 @@ export default function Planner({
                 setFocus={setFocus}
               />
             ) : reading && founder ? (
-              <div className="founderView">
-                <h1 className="editionTitle">
-                  {p ? title : "Dear Her · Becoming Her Best Self"}
-                </h1>
-                <svg
-                  className="founderPage"
-                  viewBox={founder.viewBox}
-                  aria-label={"Founder Edition page " + (position + 1)}
-                  dangerouslySetInnerHTML={{ __html: founder.pages[p] }}
+              <>
+                {p >= start && p <= start + 3 && (
+                  <div className="row founderMonthBar">
+                    <div className="tabs">
+                      {[
+                        "Calendar",
+                        "Intentions",
+                        "Action plan",
+                        "Reflection",
+                      ].map((s, i) => (
+                        <a
+                          key={s}
+                          className={p === start + i ? "on" : ""}
+                          href={url(start + i)}
+                        >
+                          {s}
+                        </a>
+                      ))}
+                    </div>
+                    {picker}
+                  </div>
+                )}
+                <FounderInteractive
+                  founder={founder}
+                  book={book}
+                  p={p}
+                  m={m}
+                  month={month}
+                  position={position}
+                  title={title}
+                  data={data}
+                  set={set}
+                  day={day}
+                  choose={choose}
+                  remind={remind}
+                  photo={photo}
+                  photoError={photoError}
                 />
-              </div>
+              </>
             ) : !p ? (
               <>
                 <div className="hero">

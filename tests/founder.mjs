@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from "node:fs";
 import founder from "../app/founder.json" with { type: "json" };
 import book from "../app/book.json" with { type: "json" };
 import { edition } from "../app/accounts.mjs";
+import { founderLayout } from "../app/founder-layout.mjs";
 
 test("Founder Edition follows PowerPoint presentation order and page numbering", () => {
   if (existsSync("source.pptx"))
@@ -50,4 +51,37 @@ test("The cover and four colouring designs match their source pages", () => {
     assert.ok(founder.pages[i].includes("/image" + n + ".png"));
   assert.equal(founder.pages[24].match(/<ellipse /g).length, 37);
   assert.equal(edition(book, "free")[68].length, book[68].length);
+});
+test("Interactive Founder Edition maps every page accurately to its original layout", () => {
+  const counts = { static: 0, prompts: 0, actions: 0, calendar: 0, colouring: 0 };
+  for (let i = 0; i < book.length; i++) {
+    const layout = founderLayout(founder.pages[i], book[i], i, founder.viewBox);
+    counts[layout.kind]++;
+    if (i === 0 || i === 68) {
+      assert.equal(layout.kind, "static", `page ${i}`);
+    } else if ([24, 37, 50, 63].includes(i)) {
+      assert.equal(layout.kind, "colouring", `page ${i}`);
+      assert.ok(layout.canvas.width > 40 && layout.canvas.height > 40);
+    } else if (book[i][2] === "Mon") {
+      assert.equal(layout.kind, "calendar", `page ${i}`);
+      assert.equal(layout.cells.length, book[i].slice(9, -1).length, `calendar days page ${i}`);
+      assert.ok(layout.notes && layout.notes.lines === 3, `calendar notes page ${i}`);
+    } else if (book[i][0].endsWith("action plan")) {
+      assert.equal(layout.kind, "actions", `page ${i}`);
+      assert.equal(layout.boxes.length, 5, `action boxes page ${i}`);
+    } else {
+      assert.equal(layout.kind, "prompts", `page ${i}`);
+      assert.equal(layout.fields.length, book[i].length - 2, `prompt count page ${i}`);
+      for (const f of layout.fields) {
+        assert.ok(f.left > 0 && f.width > 50 && f.height > 5 && f.stepCqw > 3, `prompt geometry page ${i}`);
+      }
+    }
+  }
+  assert.deepEqual(counts, {
+    static: 2,
+    prompts: 39,
+    actions: 12,
+    calendar: 12,
+    colouring: 4,
+  });
 });
