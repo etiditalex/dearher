@@ -1,3 +1,4 @@
+import Inbox from "./Inbox";
 import { cookies } from "next/headers";
 import { staff, passwordConfigured, googleConfigured } from "./staff.mjs";
 import { overview } from "../storage.mjs";
@@ -65,6 +66,7 @@ export default async function Admin({ searchParams }) {
         </form>
       </div>
     );
+  if(q.inbox) return <Inbox page={Math.max(0,Math.min(100000,parseInt(q.page)||0))} notice={q.notice}/>;
   const { members, events } = await overview();
   return (
     <Dashboard

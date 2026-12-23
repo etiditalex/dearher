@@ -100,6 +100,7 @@ export default function Dashboard({ members, events, actor, notice }) {
               {s}
             </button>
           ))}
+          <a href="/admin?inbox=1"><ClipboardList />Print &amp; support</a>
           <a href="/admin/export">
             <Download />
             Export CSV
@@ -198,12 +199,13 @@ export default function Dashboard({ members, events, actor, notice }) {
                   </button>
                   {selected === m.id && (
                     <div className="dhDetails">
+                      {m.plan==="pending" && <p><a href={"mailto:"+encodeURIComponent(m.email)+"?subject=Dear%20Her%202027%20Premium"}>Email a private quote and payment instructions</a> · Verify payment before approval.</p>}
                       <p>Member ID · {m.id}</p>
                       {m.plan === "pending" && (
                         <form action="/admin/session" method="post">
                           <input type="hidden" name="id" value={m.id} />
                           <button name="decision" value="premium">
-                            Approve Premium
+                            Confirm & approve Premium
                           </button>
                           <button name="decision" value="free">
                             Decline
