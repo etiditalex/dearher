@@ -7,10 +7,17 @@
 .mcTop {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   padding: 21px 5%;
   border-bottom: 1px solid #e4ddd2;
 }
-.mcTop a:first-child {
+.mcTopLinks {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.mcTop > a:first-child {
   font-weight: 700;
   letter-spacing: 0.22em;
 }
@@ -100,11 +107,26 @@
 }
 .mcMonths a,
 .monthly textarea {
+  position: relative;
   background: white;
   border: 1px solid #e4ddd2;
   border-radius: 13px;
   font-size: 14px;
   padding: 12px 0;
+}
+.mcMonths a.mcPro {
+  opacity: 0.72;
+}
+.mcMonths a.mcNoted::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .mcMonths a:hover,
 .mcMonths a[aria-current],

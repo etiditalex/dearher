@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { auth, user, logout, request, db, edition } from "../app/accounts.mjs";
+import {
+  auth,
+  user,
+  logout,
+  request,
+  updateName,
+  changePassword,
+  db,
+  edition,
+} from "../app/accounts.mjs";
 import book from "../app/book.json" with { type: "json" };
 process.env.DEARHER_DB = ":memory:";
 test("Register, reject duplicate and wrong login, request, approve, revoke session", async () => {
@@ -33,3 +42,24 @@ test('Recovery codes are single-use and revoke sessions',async()=>{
  assert.equal(await auth('login',email,'initial-test-pass'),null)
  assert.ok(user(await auth('login',email,'second-test-pass')))
 })
+test("Profile name updates, password changes revoke other sessions, and googleLinked hides raw sub", async () => {
+  const email = "profile@example.org";
+  const s1 = await auth("signup", email, "first-secret-pass", "Esther");
+  const s2 = await auth("login", email, "first-secret-pass");
+  const member = user(s1);
+  assert.equal(member.name, "Esther");
+  assert.equal(member.googleLinked, false);
+  assert.equal("google_sub" in member, false);
+  assert.equal(request(s1), true);
+  assert.equal(request(s1), false);
+  assert.equal(updateName(s1, "  Amina   Grace  "), "Amina Grace");
+  assert.equal(updateName(s1, "   "), null);
+  assert.equal(user(s1).name, "Amina Grace");
+  assert.equal(await changePassword(s1, "wrong-password", "brand-new-secret"), false);
+  assert.equal(await changePassword(s1, "first-secret-pass", "short"), false);
+  assert.equal(await changePassword(s1, "first-secret-pass", "brand-new-secret"), true);
+  assert.ok(user(s1));
+  assert.equal(user(s2), null);
+  assert.equal(await auth("login", email, "first-secret-pass"), null);
+  assert.ok(user(await auth("login", email, "brand-new-secret")));
+});

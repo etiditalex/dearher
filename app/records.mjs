@@ -1,5 +1,5 @@
 export function valid(data) {
-  if(!data || typeof data!=="object" || Array.isArray(data)||Object.keys(data).length>2200)return false;
+  if(!data || typeof data!=="object" || Array.isArray(data)||Object.keys(data).length>3500)return false;
   return Object.entries(data).every(([k,v])=>{
     if(/^\d{1,2}-\d{1,2}done$/.test(k))return typeof v==="boolean";
     if(typeof v!=="string")return false;

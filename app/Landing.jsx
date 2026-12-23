@@ -27,14 +27,15 @@ function Photo({ id }) {
     />
   );
 }
-function Join() {
+function Join({ signedIn = false }) {
   return (
-    <a className="join" href="/?signup=1">
-      Sign up free <ArrowRight aria-hidden="true" />
+    <a className="join" href={signedIn ? "/" : "/?signup=1"}>
+      {signedIn ? "Open my planner" : "Sign up free"}{" "}
+      <ArrowRight aria-hidden="true" />
     </a>
   );
 }
-export default function Landing({ printEdition, help }) {
+export default function Landing({ printEdition, help, signedIn = false }) {
   return (
     <div className="welcome">
       <div className="wrap">
@@ -44,8 +45,8 @@ export default function Landing({ printEdition, help }) {
             <i />
           </a>
           <b>DEAR HER</b>
-          <a className="join" href="/?login=1">
-            Sign In
+          <a className="join" href={signedIn ? "/" : "/?login=1"}>
+            {signedIn ? "← Back to planner" : "Sign In"}
           </a>
         </div>
         <main className="front">
@@ -60,7 +61,7 @@ export default function Landing({ printEdition, help }) {
                 Your 2027 digital planner for a year of purpose, grace and
                 growth.
               </p>
-              <Join />
+              <Join signedIn={signedIn} />
               <a className="paperLink" href="#print">Order a physical copy ↓</a>
             </div>
             <div className="still">
@@ -110,7 +111,7 @@ export default function Landing({ printEdition, help }) {
                 ))}
             </div>
             <div className="offer" id="free">
-              <Join />
+              <Join signedIn={signedIn} />
               <p>
                 Start with January, your vision board and a letter to your
                 future self.
@@ -120,7 +121,11 @@ export default function Landing({ printEdition, help }) {
             </div>
           </section>
           <section className="cardProduct">
-            <a href="/?signup=1&cards=1" className="deckCover" aria-label="Sign up for Monthly Cards">
+            <a
+              href={signedIn ? "/cards" : "/?signup=1&cards=1"}
+              className="deckCover"
+              aria-label={signedIn ? "Open Monthly Cards" : "Sign up for Monthly Cards"}
+            >
               <span>DEAR HER</span>
               <Flower2 aria-hidden="true" />
               <strong>Monthly<br />Cards</strong>
@@ -129,8 +134,9 @@ export default function Landing({ printEdition, help }) {
             <div>
               <h2>Monthly Cards</h2>
               <p>Sign up free to open January’s card. Read a verse, flip the card and write what’s on your heart.</p>
-              <a className="join" href="/?signup=1&cards=1">
-                Explore the cards <ArrowRight aria-hidden="true" />
+              <a className="join" href={signedIn ? "/cards" : "/?signup=1&cards=1"}>
+                {signedIn ? "Open Monthly Cards" : "Explore the cards"}{" "}
+                <ArrowRight aria-hidden="true" />
               </a>
             </div>
           </section>
@@ -151,9 +157,18 @@ export default function Landing({ printEdition, help }) {
           </div>
           <div>
             <strong>Membership</strong>
-            <a href="#free">Free edition</a>
-            <a href="/?signup=1">Sign Up</a>
-            <a href="/?login=1">Sign In</a>
+            {signedIn ? (
+              <>
+                <a href="/">Open my planner</a>
+                <a href="/?plans=1">Manage membership</a>
+              </>
+            ) : (
+              <>
+                <a href="#free">Free edition</a>
+                <a href="/?signup=1">Sign Up</a>
+                <a href="/?login=1">Sign In</a>
+              </>
+            )}
           </div>
           <div>
             <strong>Help</strong>

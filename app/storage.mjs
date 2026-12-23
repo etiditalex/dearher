@@ -55,12 +55,14 @@ export async function user(token) {
   if (!cloud()) return local.user(token);
   if (!token) return null;
   const [row] = await api(
-    "dh_sessions?select=expires,dh_users(id,name,email,plan)&token=eq." +
+    "dh_sessions?select=expires,dh_users(id,name,email,plan,google_sub)&token=eq." +
       hash(token) +
       "&expires=gt." +
       Date.now(),
   );
-  return row?.dh_users ? { ...row.dh_users, expires: row.expires } : null;
+  if (!row?.dh_users) return null;
+  const { google_sub, ...member } = row.dh_users;
+  return { ...member, expires: row.expires, googleLinked: Boolean(google_sub) };
 }
 export async function logout(t) {
   if (!cloud()) return local.logout(t);
@@ -69,20 +71,66 @@ export async function logout(t) {
 export async function request(t) {
   if (!cloud()) return local.request(t);
   const u = await user(t);
-  if (u)
-    await api("dh_users?id=eq." + u.id + "&plan=eq.free", "PATCH", {
-      plan: "pending",
-    });
+  if (!u) return false;
+  const rows = await api(
+    "dh_users?id=eq." + u.id + "&plan=eq.free&select=id",
+    "PATCH",
+    { plan: "pending" },
+    "return=representation",
+  );
+  return Boolean(rows?.length);
 }
-export async function auth(mode, email, password, name) {
+export async function updateName(t, rawName) {
+  if (!cloud()) return local.updateName(t, rawName);
+  const u = await user(t);
+  const name = String(rawName || "")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!u || !name || name.length > 60) return null;
+  await api("dh_users?id=eq." + u.id, "PATCH", { name });
+  return name;
+}
+export async function changePassword(t, currentPassword, newPassword) {
+  if (!cloud()) return local.changePassword(t, currentPassword, newPassword);
+  const u = await user(t);
+  if (
+    !u ||
+    typeof currentPassword !== "string" ||
+    typeof newPassword !== "string" ||
+    currentPassword.length < 1 ||
+    currentPassword.length > 128 ||
+    newPassword.length < 10 ||
+    newPassword.length > 128
+  )
+    return false;
+  const limitKey = hash("pw:" + u.id);
+  if ((await attempt(limitKey)) > 10) return "limited";
+  const [row] = await api("dh_users?select=salt,password&id=eq." + u.id);
+  if (!row?.salt || !row?.password) return false;
+  const currentDigest = await derive(currentPassword, row.salt);
+  if (!timingSafeEqual(Buffer.from(row.password, "hex"), currentDigest))
+    return false;
+  const salt = rand(),
+    digest = await derive(newPassword, salt);
+  await api("dh_users?id=eq." + u.id, "PATCH", {
+    salt,
+    password: digest.toString("hex"),
+  });
+  await api("dh_sessions?uid=eq." + u.id + "&token=neq." + hash(t), "DELETE");
+  await api("dh_attempts?email=eq." + limitKey, "DELETE");
+  return true;
+}
+export async function auth(mode, email, password, name = "") {
   email = email.trim().toLowerCase();
+  name = String(name || "").trim().replace(/\s+/g, " ");
   if (!cloud()) return local.auth(mode, email, password, name);
   if (
     !["signup", "login"].includes(mode) ||
     !/^\S+@[^\s@]+\.\S+$/.test(email) ||
     email.length > 254 ||
     password.length < 10 ||
-    password.length > 128
+    password.length > 128 ||
+    (mode === "signup" && (!name || name.length > 60))
   )
     return null;
   const k = hash(email);

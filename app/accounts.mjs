@@ -44,13 +44,14 @@ export function db() {
 }
 export function user(token) {
   if (!token) return null;
-  return (
-    db()
-      .prepare(
-        "SELECT id,name,email,plan,expires FROM users JOIN sessions ON uid=id WHERE token=? AND expires>?",
-      )
-      .get(hash(token), Date.now()) || null
-  );
+  const row = db()
+    .prepare(
+      "SELECT id,name,email,plan,expires,google_sub FROM users JOIN sessions ON uid=id WHERE token=? AND expires>?",
+    )
+    .get(hash(token), Date.now());
+  if (!row) return null;
+  const { google_sub, ...member } = row;
+  return { ...member, googleLinked: Boolean(google_sub) };
 }
 export function logout(token) {
   if (token)
@@ -58,10 +59,80 @@ export function logout(token) {
 }
 export function request(token) {
   const u = user(token);
-  if (u)
+  if (!u) return false;
+  return (
     db()
       .prepare("UPDATE users SET plan='pending' WHERE id=? AND plan='free'")
-      .run(u.id);
+      .run(u.id).changes > 0
+  );
+}
+export function updateName(token, rawName) {
+  const u = user(token);
+  const name = String(rawName || "")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!u || !name || name.length > 60) return null;
+  db().prepare("UPDATE users SET name=? WHERE id=?").run(name, u.id);
+  return name;
+}
+export async function changePassword(token, currentPassword, newPassword) {
+  const u = user(token);
+  if (
+    !u ||
+    typeof currentPassword !== "string" ||
+    typeof newPassword !== "string" ||
+    currentPassword.length < 1 ||
+    currentPassword.length > 128 ||
+    newPassword.length < 10 ||
+    newPassword.length > 128
+  )
+    return false;
+  const d = db(),
+    now = Date.now(),
+    limitKey = hash("pw:" + u.id);
+  d.prepare("DELETE FROM attempts WHERE until<=?").run(now);
+  const limit = d
+    .prepare(
+      "INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(email) DO UPDATE SET num=num+1 RETURNING num",
+    )
+    .get(limitKey, now + 900000);
+  if (limit.num > 10) return "limited";
+  const row = d
+    .prepare("SELECT salt,password FROM users WHERE id=?")
+    .get(u.id);
+  if (!row?.salt || !row?.password) return false;
+  const currentDigest = await derive(currentPassword, row.salt, 64, {
+    N: 32768,
+    r: 8,
+    p: 3,
+    maxmem: 67108864,
+  });
+  if (!timingSafeEqual(row.password, currentDigest)) return false;
+  const salt = randomBytes(16).toString("hex");
+  const digest = await derive(newPassword, salt, 64, {
+    N: 32768,
+    r: 8,
+    p: 3,
+    maxmem: 67108864,
+  });
+  d.exec("BEGIN IMMEDIATE");
+  try {
+    d.prepare("UPDATE users SET salt=?,password=? WHERE id=?").run(
+      salt,
+      digest,
+      u.id,
+    );
+    d.prepare("DELETE FROM sessions WHERE uid=? AND token!=?").run(
+      u.id,
+      hash(token),
+    );
+    d.prepare("DELETE FROM attempts WHERE email=?").run(limitKey);
+    d.exec("COMMIT");
+    return true;
+  } catch (e) {
+    d.exec("ROLLBACK");
+    throw e;
+  }
 }
 export async function auth(mode, email, password, name = "") {
   email = email.trim().toLowerCase();

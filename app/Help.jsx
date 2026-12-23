@@ -1,7 +1,7 @@
 "use client";
 import {useState} from "react";
 import {help} from "./actions.mjs";
-export default function Help(){
+export default function Help({ defaultEmail = "", signedIn = false }){
   const [response,show]=useState(""),[busy,wait]=useState(false);
   async function send(e){
     e.preventDefault();const form=e.currentTarget;
@@ -16,8 +16,8 @@ export default function Help(){
   return <section id="help">
     <h2>Choose your edition</h2>
     <div className="dhOptions">
-      <div><h3>Free</h3><p>Set your vision, write a letter and try January’s plans and monthly card.</p><a href="/?signup=1">Start free →</a></div>
-      <div><h3>Premium · Quote on request</h3><p>Open all twelve months, cards, life areas and the year-end review. Sign in, choose Explore Premium and request your quote.</p><a href="/?login=1">Sign in →</a></div>
+      <div><h3>Free</h3><p>Set your vision, write a letter and try January’s plans and monthly card.</p><a href={signedIn ? "/" : "/?signup=1"}>{signedIn ? "Open planner →" : "Start free →"}</a></div>
+      <div><h3>Premium · Quote on request</h3><p>Open all twelve months, cards, life areas and the year-end review. Sign in, choose Explore Premium and request your quote.</p><a href={signedIn ? "/?plans=1" : "/?login=1"}>{signedIn ? "Explore Premium →" : "Sign in →"}</a></div>
       <div><h3>Print · KSh 3,000</h3><p>A personalised 2027 planner with monthly cards. Delivery quoted separately.</p><a href="#print">Order a copy →</a></div>
     </div>
     <h2>From the founder</h2>
@@ -30,7 +30,7 @@ export default function Help(){
     <details><summary>Can I use Dear Her offline?</summary><p>On a private device open Backup &amp; offline and save pages for offline use. Add the website to your home screen from your browser menu. Open it online again before your session expires. Reconnect to sync if enabled.</p></details>
     <form onSubmit={send}>
       <h3>Contact support</h3>
-      <label>Reply email<input type="email" required autoComplete="email" maxLength={254} name="email"/></label>
+      <label>Reply email<input type="email" required autoComplete="email" maxLength={254} name="email" defaultValue={defaultEmail}/></label>
       <label>How can we help?<textarea name="message" required maxLength={1000} rows={4}/></label>
       <small>Include your reference if you have one. Never share passwords, PINs or payment card details.</small>
       <button className="join" disabled={busy}>{busy?"Sending…":"Send request"}</button>

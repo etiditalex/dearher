@@ -19,7 +19,12 @@ export async function order(data) {
   if (!/^\+?\d{9,15}$/.test(phone)) return {error:"Enter a valid phone number with 9 to 15 digits."};
   const hash = s => createHash("sha256").update(s).digest("hex");
   try {
-    const ip=(await headers()).get("x-vercel-forwarded-for") || "local";
+    const h = await headers();
+    const ip =
+      h.get("x-vercel-forwarded-for") ||
+      h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      h.get("x-real-ip") ||
+      "local";
     if (await attempt("print-"+hash(ip))>10) return {error:"Please wait 15 minutes before trying again."};
     const details = {name,email,phone,town,qty,cover,subtotal:3000*qty};
     const result = await ticket("Print", details);

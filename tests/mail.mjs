@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readerEmail, printOrderEmail, mailEnabled } from "../app/mail.mjs";
+import {
+  readerEmail,
+  printOrderEmail,
+  upgradeRequestEmail,
+  supportRequestEmail,
+  mailEnabled,
+} from "../app/mail.mjs";
 import { auth, resetPassword, user } from "../app/storage.mjs";
 process.env.DEARHER_DB = ":memory:";
 process.env.DEARHER_STORAGE = "local";
@@ -99,6 +105,42 @@ test("Physical copy orders email both customer and admin via Resend with escaped
       customer: true,
       admin: false,
     });
+  } finally {
+    if (originalAdmin === undefined) delete process.env.DH_ADMIN_EMAIL;
+    else process.env.DH_ADMIN_EMAIL = originalAdmin;
+    if (originalOrders === undefined) delete process.env.DH_ORDERS_EMAIL;
+    else process.env.DH_ORDERS_EMAIL = originalOrders;
+  }
+});
+test("Upgrade and support requests notify admin and reader with escaped content", async (t) => {
+  const originalAdmin = process.env.DH_ADMIN_EMAIL;
+  const originalOrders = process.env.DH_ORDERS_EMAIL;
+  delete process.env.DH_ORDERS_EMAIL;
+  process.env.RESEND_API_KEY = "test-only";
+  process.env.DH_ADMIN_EMAIL = "owner@dearher.africa";
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push({ url, ...options, body: JSON.parse(options.body) });
+    return Response.json({ id: "notify-mail" });
+  });
+  try {
+    const up = await upgradeRequestEmail({
+      id: "user-1",
+      name: "Grace <Reader>",
+      email: "Grace@Example.org",
+    });
+    assert.deepEqual(up, { customer: true, admin: true });
+    const sup = await supportRequestEmail({
+      ref: "DH-ABC1234567",
+      email: "Grace@Example.org",
+      message: "Need help with <backup>",
+    });
+    assert.equal(sup, true);
+    assert.equal(calls.length, 3);
+    assert.ok(calls[0].body.html.includes("Grace &lt;Reader&gt;"));
+    assert.equal(calls[1].body.to[0], "owner@dearher.africa");
+    assert.equal(calls[2].body.reply_to, "grace@example.org");
+    assert.ok(calls[2].body.html.includes("Need help with &lt;backup&gt;"));
   } finally {
     if (originalAdmin === undefined) delete process.env.DH_ADMIN_EMAIL;
     else process.env.DH_ADMIN_EMAIL = originalAdmin;

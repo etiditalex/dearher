@@ -206,64 +206,77 @@ export default function Reminders({ member, send, selectedDate, dialog }) {
           <p>Choose a future date and time for Google Calendar.</p>
         )}
         <p>Choose a notification and press Save in Google Calendar.</p>
-        <label>
-          Email reminder
-          <select
-            value={lead}
-            onChange={(e) => setLead(Number(e.target.value))}
-          >
-            <option value="0">At the scheduled time</option>
-            <option value="15">15 minutes before</option>
-            <option value="60">1 hour before</option>
-            <option value="1440">1 day before</option>
-          </select>
-        </label>
-        <p>
-          To {member.email} {valid && !problem && " · " + display(sendAt)}
-        </p>
-        <button
-          type="button"
-          className="reminderAction reminderSend"
-          disabled={!!problem || busy}
-          onClick={() => submit(null)}
-        >
-          <Mail /> Schedule email
-        </button>
-      </fieldset>
-      <p role="status">{busy ? "Please wait…" : status || problem}</p>
-      <h3>
-        <Bell /> Upcoming emails
-      </h3>
-      <p>
-        Manage emails in this browser. Delivery continues when you close it.
-        Calendar events are separate.
-      </p>
-      {items
-        .filter((r) => r.sendAt > now)
-        .map((r) => (
-          <div className="reminderLine reminderRow" key={r.id}>
-            <div>
-              <b>{topics[r.topic]}</b>
-              <br />
-              {display(r.sendAt)}
-            </div>
+        {send ? (
+          <>
+            <label>
+              Email reminder
+              <select
+                value={lead}
+                onChange={(e) => setLead(Number(e.target.value))}
+              >
+                <option value="0">At the scheduled time</option>
+                <option value="15">15 minutes before</option>
+                <option value="60">1 hour before</option>
+                <option value="1440">1 day before</option>
+              </select>
+            </label>
+            <p>
+              To {member.email} {valid && !problem && " · " + display(sendAt)}
+            </p>
             <button
               type="button"
-              disabled={busy || !send}
-              onClick={() => submit(r)}
-              aria-label={
-                "Cancel email for " +
-                topics[r.topic] +
-                " on " +
-                display(r.sendAt)
-              }
+              className="reminderAction reminderSend"
+              disabled={!!problem || busy}
+              onClick={() => submit(null)}
             >
-              Cancel
+              <Mail /> Schedule email
             </button>
-          </div>
-        ))}
-      {!items.some((r) => r.sendAt > now) && (
-        <p>No upcoming emails on this device.</p>
+          </>
+        ) : (
+          <p>
+            Use Google Calendar above to receive reminders on your phone or
+            calendar.
+          </p>
+        )}
+      </fieldset>
+      {send && (
+        <>
+          <p role="status">{busy ? "Please wait…" : status || problem}</p>
+          <h3>
+            <Bell /> Upcoming emails
+          </h3>
+          <p>
+            Manage emails in this browser. Delivery continues when you close it.
+            Calendar events are separate.
+          </p>
+          {items
+            .filter((r) => r.sendAt > now)
+            .map((r) => (
+              <div className="reminderLine reminderRow" key={r.id}>
+                <div>
+                  <b>{topics[r.topic]}</b>
+                  <br />
+                  {display(r.sendAt)}
+                </div>
+                <button
+                  type="button"
+                  disabled={busy || !send}
+                  onClick={() => submit(r)}
+                  aria-label={
+                    "Cancel email for " +
+                    topics[r.topic] +
+                    " on " +
+                    display(r.sendAt)
+                  }
+                >
+                  Cancel
+                </button>
+              </div>
+            ))}
+          {!items.some((r) => r.sendAt > now) && (
+            <p>No upcoming emails on this device.</p>
+          )}
+        </>
       )}
     </div>
   );

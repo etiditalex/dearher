@@ -6,7 +6,7 @@ const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-
 export default function Backup({member,data,replace,download,book,ready}){
   const key="dearher.2027."+member.id;
   const [enabled,enable]=useState(false),[status,say]=useState(""),[remote,conflict]=useState(null),[offline,offlineSet]=useState(false);
-  const now=useRef(data), busy=useRef(false), dialog=useRef(null);
+  const now=useRef(data), busy=useRef(false), dialog=useRef(null), justAccepted=useRef(false);
   now.current=data;
   function localOnly(){
     localStorage.removeItem(key+".sync");enable(false);conflict(null);say("Cloud sync off. Existing backups remain.");
@@ -18,6 +18,7 @@ export default function Backup({member,data,replace,download,book,ready}){
     if(before!==now.current || !localStorage.getItem(key+".sync")){say("Changes detected. Retry sync.");return;}
     localStorage.setItem(key,text);
     localStorage.setItem(key+".base",JSON.stringify({rev:copy.rev,hash}));
+    justAccepted.current=true;
     replace(copy.data);conflict(null);say("Cloud copy restored.");
   }
   async function reconcile(force=false){
@@ -37,7 +38,9 @@ export default function Backup({member,data,replace,download,book,ready}){
       if(other.error){say(other.error);return;}
       if(other.rev!==rev&&!force){
         if(!other.data){say("Cloud backup missing. Export a copy before reconnecting.");return;}
-        if(changed && JSON.stringify(other.data)!==text && (base.hash||Object.keys(snapshot).some(k=>k!=="1-0")||snapshot["1-0"]!==member.name)){
+        const defaultName=member.name==="Reader"?"":member.name;
+        const hasLocalContent=Boolean(base.hash)||Object.entries(snapshot).some(([k,v])=>k==="1-0"?Boolean(v)&&v!==defaultName&&v!==member.name:Boolean(v));
+        if(changed && JSON.stringify(other.data)!==text && hasLocalContent){
           conflict(other);say("Two different copies. Choose one in Backup.");return;
         }
         await accept(other);return;
@@ -53,12 +56,18 @@ export default function Backup({member,data,replace,download,book,ready}){
     finally{busy.current=false;}
   }
   useEffect(()=>{
-    try{enable(localStorage.getItem(key+".sync")==="yes");offlineSet(JSON.parse(localStorage.getItem("dh.offline")||"null")?.key===key);}catch{}
-  },[key]);
+    try{
+      enable(localStorage.getItem(key+".sync")==="yes");
+      const savedOffline=JSON.parse(localStorage.getItem("dh.offline")||"null")?.key===key;
+      offlineSet(savedOffline);
+      if(savedOffline)localStorage.setItem("dh.offline",JSON.stringify({key,book,expires:member.expires}));
+    }catch{}
+  },[key,book,member.expires]);
   useEffect(()=>{
     if(!enabled||!ready)return;
     const run=()=>{if(!document.hidden)reconcile()};
-    if(!remote)say("Checking for changes…");
+    if(justAccepted.current){justAccepted.current=false;}
+    else if(!remote)say("Checking for changes…");
     const timer=setTimeout(run,1800),poll=setInterval(run,60000);
     window.addEventListener("offline",run);window.addEventListener("online",run);window.addEventListener("focus",run);
     return ()=>{clearTimeout(timer);clearInterval(poll);window.removeEventListener("offline",run);window.removeEventListener("online",run);window.removeEventListener("focus",run)};
@@ -66,7 +75,14 @@ export default function Backup({member,data,replace,download,book,ready}){
   function restore(d){
     if(!valid(d)||!Object.keys(d).length){say("Choose a valid Dear Her backup.");return;}
     if(!confirm("Replace this planner with the selected copy? A JSON copy of your current entries will download first."))return;
-    download();localStorage.setItem(key,JSON.stringify(d));replace(d);say("Restored. Check your entries.");
+    download();
+    localStorage.setItem(key,JSON.stringify(d));
+    const cardPrefix="dearher:cards:2027:"+member.id+":";
+    for(let i=1;i<=12;i++){
+      if(typeof d["card"+i]==="string")localStorage.setItem(cardPrefix+i,d["card"+i]);
+      else localStorage.removeItem(cardPrefix+i);
+    }
+    replace(d);say("Restored. Check your entries.");
   }
   async function offlineMode(){
     try{
@@ -77,10 +93,10 @@ export default function Backup({member,data,replace,download,book,ready}){
       localStorage.setItem("dh.offline",JSON.stringify({key,book,expires:member.expires}));offlineSet(true);
     } catch {say("Offline setup failed. Check browser support and available space.");}
   }
-  return <div className="backupBar">
-    <button onClick={()=>dialog.current.showModal()}>Backup &amp; offline</button>
+  return <div className={"backupBar"+(remote?" hasConflict":"")}>
+    <button onClick={()=>dialog.current.showModal()}>{remote?"Resolve backup conflict":"Backup & offline"}</button>
     <small role="status">{enabled?status||"Connecting…":"Browser only"}</small>
-    <dialog className="dhTools" ref={dialog} aria-label="Your planner backups">
+    <dialog className="dhTools" ref={dialog} aria-label="Your planner backups" onClick={e=>{if(e.target===e.currentTarget)dialog.current.close()}}>
       <button onClick={()=>dialog.current.close()}>Close ×</button>
       <h2>Keep your planner safe</h2>
       <p>Browser storage can be cleared. Save a private file or sync planner entries, photos and reading marks to your account. Monthly card notes are included when you open this planner. Email cancellation controls stay on this browser.</p>
@@ -98,7 +114,7 @@ export default function Backup({member,data,replace,download,book,ready}){
       {enabled&&!remote&&<button onClick={async()=>{try{const old=await sync(member.id,"previous");if(old.data)restore(old.data);else say("No earlier backup found.")}catch{say("Cannot load previous version.")}}}>Restore previous cloud version</button>}
       <hr/><button onClick={offlineMode}>{offline?"Remove offline access":"Save pages for offline use"}</button>
       <p>Open Dear Her from the home screen to read and edit prompts offline. Reopen online to sync. Photos, cards and reminders require the full app.</p>
-      <a href="/?print=1#help">Support &amp; privacy</a>
+      <a href="/?help=1#help">Support &amp; privacy</a>
     </dialog>
   </div>
 }

@@ -13,6 +13,7 @@ import {
   Notebook,
   Star,
   Heart,
+  Palette,
   ArrowUpRight,
   ArrowRight,
   ChevronLeft,
@@ -24,6 +25,8 @@ import {
   Download,
   Printer,
   Flower2,
+  Undo2,
+  Eraser,
 } from "lucide-react";
 
 import { calendar, months, route } from "./planner.mjs";
@@ -33,11 +36,31 @@ import Reader from "./Reader.jsx";
 import Wellbeing from "./Wellbeing.jsx";
 import Reminders from "./Reminders.jsx";
 import mandala from "./mandala.json";
+
 const art = [2, 1, 3, 2];
-const colors = ["#af5069", "#deb278", "#72927c", "#89699a", "#47323a"];
+const palette = [
+  ["#af5069", "Rose"],
+  ["#deb278", "Gold"],
+  ["#72927c", "Sage"],
+  ["#89699a", "Plum"],
+  ["#47323a", "Espresso"],
+];
+const brushes = [
+  [6, "Fine"],
+  [12, "Medium"],
+  [22, "Bold"],
+];
+const colouringPages = [24, 37, 50, 63];
+
 function Sketch({ id, data, save }) {
   const ref = useRef(null),
-    [color, pick] = useState(colors[0]);
+    [color, pick] = useState(palette[0][0]),
+    [size, setSize] = useState(12),
+    [erasing, setErasing] = useState(false),
+    [history, setHistory] = useState([]);
+  useEffect(() => {
+    setHistory([]);
+  }, [id]);
   useEffect(() => {
     let c = ref.current,
       ctx = c.getContext("2d");
@@ -54,38 +77,97 @@ function Sketch({ id, data, save }) {
       ctx = c.getContext("2d"),
       x = ((e.clientX - r.left) * c.width) / r.width,
       y = ((e.clientY - r.top) * c.height) / r.height;
+    ctx.globalCompositeOperation = erasing ? "destination-out" : "source-over";
+    ctx.lineWidth = erasing ? size * 1.8 : size;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = color;
     if (start) {
+      setHistory((old) => [...old.slice(-14), data || ""]);
       c.setPointerCapture(e.pointerId);
       ctx.beginPath();
       ctx.moveTo(x, y);
+      ctx.lineTo(x + 0.1, y);
+      ctx.stroke();
     } else if (c.hasPointerCapture(e.pointerId)) {
-      ctx.lineWidth = 12;
-      ctx.lineCap = "round";
-      ctx.strokeStyle = color;
       ctx.lineTo(x, y);
       ctx.stroke();
     }
   }
+  function undo() {
+    if (!history.length) return;
+    const previous = history.at(-1);
+    setHistory((old) => old.slice(0, -1));
+    save(previous);
+  }
   return (
     <section className="paper">
-      <div className="row">
-        {colors.map((c) => (
+      <div className="row sketchTools">
+        <div className="sketchGroup" role="group" aria-label="Colours">
+          {palette.map(([c, label]) => (
+            <button
+              type="button"
+              aria-pressed={!erasing && color === c}
+              aria-label={"Paint " + label}
+              title={label}
+              key={c}
+              style={{
+                background: c,
+                width: 36,
+                height: 36,
+                borderRadius: 40,
+                color: "white",
+              }}
+              onClick={() => {
+                setErasing(false);
+                pick(c);
+              }}
+            >
+              {!erasing && color === c ? "✓" : ""}
+            </button>
+          ))}
+        </div>
+        <div className="sketchGroup" role="group" aria-label="Brush size">
+          {brushes.map(([n, label]) => (
+            <button
+              type="button"
+              key={n}
+              className={"toolChip" + (size === n ? " on" : "")}
+              aria-pressed={size === n}
+              onClick={() => setSize(n)}
+            >
+              {label}
+            </button>
+          ))}
           <button
-            aria-pressed={color===c} aria-label={"Paint " + c}
-            key={c}
-            style={{
-              background: c,
-              width: 36,
-              height: 36,
-              borderRadius: 40,
-              color: "white",
-            }}
-            onClick={() => pick(c)}
+            type="button"
+            className={"toolChip" + (erasing ? " on" : "")}
+            aria-pressed={erasing}
+            onClick={() => setErasing(!erasing)}
           >
-            {color === c ? "✓" : ""}
+            <Eraser size={15} aria-hidden="true" /> Eraser
           </button>
-        ))}
-        <button onClick={() => {if(confirm("Clear this drawing?"))save("")}}>Clear</button>
+          <button
+            type="button"
+            className="toolChip"
+            disabled={!history.length}
+            onClick={undo}
+          >
+            <Undo2 size={15} aria-hidden="true" /> Undo
+          </button>
+          <button
+            type="button"
+            className="toolChip"
+            onClick={() => {
+              if (confirm("Clear this drawing?")) {
+                setHistory((old) => [...old.slice(-14), data || ""]);
+                save("");
+              }
+            }}
+          >
+            Clear
+          </button>
+        </div>
       </div>
       <div className="sketch">
         {id === 24 ? (
@@ -113,22 +195,63 @@ function Sketch({ id, data, save }) {
     </section>
   );
 }
+
 export default function Planner({
   book,
   member,
   showPlans,
   sendReminder,
+  saveProfile,
+  changePassword,
   googleLink,
   founder,
 }) {
   const [reading, read] = useState(false);
-  const [textMode,mode]=useState(false),[focus,setFocus]=useState(false);
+  const [textMode, mode] = useState(false),
+    [focus, setFocus] = useState(false);
   const [open, toggle] = useState(false);
   const menuButton = useRef(null);
   const reminderDialog = useRef(null);
   const [reminderDate, remind] = useState(null);
   const cardsDialog = useRef(null);
   const [cardUrl, showCard] = useState("");
+  const drawer = useRef(null);
+  const key = "dearher.2027." + member.id;
+  const [plans, viewPlan] = useState(showPlans);
+  const premium = member.plan === "premium",
+    pending = member.plan === "pending";
+
+  const [[p, m], setRoute] = useState([0, 0]),
+    [data, setData] = useState({}),
+    [day, choose] = useState(1),
+    [ready, init] = useState(false),
+    [status, report] = useState("Opening planner…"),
+    [photoError, setPhotoError] = useState(""),
+    [profileName, setProfileName] = useState(
+      member.name === "Reader" ? "" : member.name || "",
+    ),
+    [profileMsg, setProfileMsg] = useState(""),
+    [profileBusy, setProfileBusy] = useState(false),
+    [pwMsg, setPwMsg] = useState(""),
+    [pwBusy, setPwBusy] = useState(false);
+
+  const cardPrefix = "dearher:cards:2027:" + member.id + ":";
+
+  function syncCardsFromStorage() {
+    try {
+      const updates = {};
+      let changed = false;
+      for (let i = 1; i <= 12; i++) {
+        const note = localStorage.getItem(cardPrefix + i);
+        if (note !== null) {
+          updates["card" + i] = note;
+          changed = true;
+        }
+      }
+      if (changed) setData((old) => ({ ...old, ...updates }));
+    } catch {}
+  }
+
   function openCards(e) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -136,11 +259,7 @@ export default function Planner({
     showCard(e.currentTarget.href);
     cardsDialog.current.showModal();
   }
-  const drawer = useRef(null);
-  const key = "dearher.2027." + member.id;
-  const [plans, viewPlan] = useState(showPlans);
-  const premium = member.plan === "premium",
-    pending = member.plan === "pending";
+
   useEffect(() => {
     if (!open) return;
     const desktop = matchMedia("(min-width: 1051px)");
@@ -154,9 +273,15 @@ export default function Planner({
       menuButton.current?.focus({ preventScroll: true });
     };
   }, [open]);
+
   useEffect(() => {
     const expire = () => {
-      if (Date.now() >= member.expires) {try{localStorage.removeItem("dh.offline")}catch{} location.replace("/?login=1");}
+      if (Date.now() >= member.expires) {
+        try {
+          localStorage.removeItem("dh.offline");
+        } catch {}
+        location.replace("/?login=1");
+      }
     };
     const timer = setInterval(expire, 30000);
     const channel =
@@ -175,87 +300,132 @@ export default function Planner({
     };
   }, [member.expires]);
 
-  const [[p, m], setRoute] = useState([0, 0]),
-    [data, setData] = useState({}),
-    [day, choose] = useState(1),
-    [ready, init] = useState(false),
-    [status, report] = useState("Opening planner…");
-  const cardPrefix="dearher:cards:2027:"+member.id+":";
-  useEffect(()=>{
-    function pull(e){
-      if(!e.key?.startsWith(cardPrefix))return;
-      const n=Number(e.key.slice(cardPrefix.length));
-      if(n>=1&&n<=12)setData(d=>({...d,["card"+n]:e.newValue||""}));
+  useEffect(() => {
+    function pull(e) {
+      if (!e.key?.startsWith(cardPrefix)) return;
+      const n = Number(e.key.slice(cardPrefix.length));
+      if (n >= 1 && n <= 12)
+        setData((d) => ({ ...d, ["card" + n]: e.newValue || "" }));
     }
-    window.addEventListener("storage",pull);
-    return ()=>window.removeEventListener("storage",pull);
-  },[cardPrefix]);
+    window.addEventListener("storage", pull);
+    return () => window.removeEventListener("storage", pull);
+  }, [cardPrefix]);
+
   useEffect(() => {
     function load() {
       setRoute(route(location.hash));
       if (location.hash) viewPlan(false);
       toggle(false);
       choose(1);
+      setPhotoError("");
       window.scrollTo(0, 0);
     }
     load();
     window.addEventListener("hashchange", load);
     try {
-      const cards={};
-      for(let i=1;i<=12;i++){
-        const note=localStorage.getItem(cardPrefix+i);
-        if(note!==null)cards["card"+i]=note;
+      const cards = {};
+      for (let i = 1; i <= 12; i++) {
+        const note = localStorage.getItem(cardPrefix + i);
+        if (note !== null) cards["card" + i] = note;
       }
-      setData({
+      const saved = {
         "1-0": member.name === "Reader" ? "" : member.name,
-        ...JSON.parse(localStorage.getItem(key) || "{}"),...cards,
-      });
+        ...JSON.parse(localStorage.getItem(key) || "{}"),
+        ...cards,
+      };
+      setData(saved);
+      if (saved["1-0"]) setProfileName(saved["1-0"]);
       init(true);
     } catch {
       report("Storage unavailable · export before leaving");
     }
     return () => window.removeEventListener("hashchange", load);
   }, []);
+
   useEffect(() => {
     if (!ready) return;
     try {
       localStorage.setItem(key, JSON.stringify(data));
-      for(let i=1;i<=12;i++){
-        const value=data["card"+i];
-        if(value!==undefined&&localStorage.getItem(cardPrefix+i)!==value)localStorage.setItem(cardPrefix+i,value);
+      for (let i = 1; i <= 12; i++) {
+        const value = data["card" + i];
+        if (value !== undefined && localStorage.getItem(cardPrefix + i) !== value)
+          localStorage.setItem(cardPrefix + i, value);
       }
       report("Saved on this browser");
     } catch {
       report("Storage full · export before leaving");
     }
   }, [data, ready]);
+
   const set = (k, v) => setData((old) => ({ ...old, [k]: v }));
   const start = months[m],
     month = book[start][0].split(" ")[0],
     week = start + 2,
     [title, subtitle, ...fields] = book[p],
-    name = data["1-0"]?.trim().split(/\s+/)[0];
+    name = (data["1-0"] || profileName)?.trim().split(/\s+/)[0];
   const order = founder?.order ?? book.map((_, i) => i);
   const position = order.indexOf(p);
   const last = position === order.length - 1;
   const locked =
     book[p].length === 1 || (!reading && !p && book[start].length === 1);
-  const nav = [
-    ["Home", 0, House],
-    ["My vision", 4, Images],
-    ["Year at a glance", 5, CalendarDays],
-    ["Life areas", 6, Leaf],
-    ["Monthly planner", start, BookOpen],
-    ["Reflections", start + 3, PenLine],
-    ["Letters", 3, Mail],
-    ["Notes & dreams", 66, Notebook],
-    ["Year in review", 64, Star],
-    ["Founder’s letter", 68, Heart],
-  ];
   const cardHref = "/cards?month=" + (premium ? m + 1 : 1);
   const url = (n, j = m) => "#" + n + "/" + j;
+
+  const navGroups = [
+    [
+      "Start",
+      [
+        ["Home", 0, House, p === 0],
+        ["My vision", 4, Images, p === 4],
+        ["Year at a glance", 5, CalendarDays, p === 5],
+        ["Life areas", 6, Leaf, p >= 6 && p <= 11],
+      ],
+    ],
+    [
+      "Monthly rhythm",
+      [
+        [
+          "Monthly planner",
+          start,
+          BookOpen,
+          p >= start && p <= start + 2,
+        ],
+        ["Reflections", start + 3, PenLine, p === start + 3],
+        ["Monthly Cards", null, GalleryVerticalEnd, false],
+        [
+          "Colouring pages",
+          24,
+          Palette,
+          colouringPages.includes(p),
+        ],
+      ],
+    ],
+    [
+      "Journal & closing",
+      [
+        ["Letters", 3, Mail, p === 3 || p === 65],
+        ["Notes & dreams", 66, Notebook, p === 66],
+        ["Year in review", 64, Star, p === 64 || p === 67],
+        ["Founder’s letter", 68, Heart, p === 68],
+      ],
+    ],
+  ];
+
+  const dockItems = [
+    ["Home", 0, House, p === 0],
+    ["Vision", 4, Images, p === 4],
+    ["Planner", start, BookOpen, p >= start && p <= start + 2],
+    ["Journal", start + 3, PenLine, p === start + 3],
+    ["Letters", 3, Mail, p === 3 || p === 65],
+  ];
+
   const weeks = book[week].slice(2).map((_, i) => week + "-" + i),
     done = weeks.filter((k) => data[k]?.trim() && data[k + "done"]).length;
+  const notedDatesCount =
+    p === start
+      ? calendar(m).filter(({ day: d }) => data[p + "date" + d]?.trim()).length
+      : 0;
+
   function check(k, i) {
     return (
       <label className="tick">
@@ -272,6 +442,7 @@ export default function Planner({
       </label>
     );
   }
+
   function field(k, label, rows = 3) {
     return (
       <textarea
@@ -283,9 +454,13 @@ export default function Planner({
       />
     );
   }
+
   function photo(e, k) {
-    let file = e.target.files[0];
+    const input = e.target;
+    let file = input.files?.[0];
+    input.value = "";
     if (!file) return;
+    setPhotoError("");
     let im = new Image();
     im.onload = () => {
       URL.revokeObjectURL(im.src);
@@ -298,10 +473,11 @@ export default function Planner({
     };
     im.onerror = () => {
       URL.revokeObjectURL(im.src);
-      alert("Choose a JPG, PNG or WebP image.");
+      setPhotoError("Choose a JPG, PNG or WebP image.");
     };
     im.src = URL.createObjectURL(file);
   }
+
   function download() {
     let a = document.createElement("a");
     a.href = URL.createObjectURL(
@@ -311,6 +487,55 @@ export default function Planner({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1500);
   }
+
+  async function handleSaveProfile(e) {
+    e.preventDefault();
+    if (!saveProfile || profileBusy) return;
+    setProfileBusy(true);
+    setProfileMsg("");
+    try {
+      const res = await saveProfile(profileName);
+      if (res.error) setProfileMsg(res.error);
+      else {
+        setProfileName(res.name);
+        set("1-0", res.name);
+        setProfileMsg("Display name saved.");
+      }
+    } catch {
+      setProfileMsg("Could not save right now. Please retry.");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function handleChangePassword(e) {
+    e.preventDefault();
+    if (!changePassword || pwBusy) return;
+    const form = e.currentTarget;
+    const fieldsData = Object.fromEntries(new FormData(form));
+    setPwBusy(true);
+    setPwMsg("");
+    try {
+      const res = await changePassword(fieldsData);
+      if (res.error) setPwMsg(res.error);
+      else {
+        form.reset();
+        setPwMsg("Password updated. Other devices were signed out.");
+      }
+    } catch {
+      setPwMsg("Could not update password right now. Please retry.");
+    } finally {
+      setPwBusy(false);
+    }
+  }
+
+  function returnToPlanner() {
+    viewPlan(false);
+    if (locked) {
+      location.hash = "#0/0";
+    }
+  }
+
   const picker = (
     <div className="picker">
       {[-1, 1].map((i) => (
@@ -327,9 +552,14 @@ export default function Planner({
       ))}
     </div>
   );
+
   return (
     <div
-      className={focus&&reading&&textMode&&!locked&&!plans?"shell readingFocus":"shell"}
+      className={
+        focus && reading && textMode && !locked && !plans
+          ? "shell readingFocus"
+          : "shell"
+      }
       onKeyDown={(e) => {
         if (e.key === "Escape") toggle(false);
       }}
@@ -342,7 +572,7 @@ export default function Planner({
         />
       )}
       <aside ref={drawer} id="planner-menu" className={open ? "open" : ""}>
-        <a className="brand" href={url(0)}>
+        <a className="brand" href={url(0)} onClick={() => viewPlan(false)}>
           Dear Her
         </a>
         <small>THE BECOMING</small>
@@ -354,44 +584,78 @@ export default function Planner({
           <X />
         </button>
         <nav>
-          {nav.flatMap(([label, n, Icon]) => [
-            <a
-              key={label}
-              className={
-                p === n ||
-                (n === 6 && p > 6 && p < 12) ||
-                (n === start && [start + 1, week].includes(p))
-                  ? "active"
-                  : ""
-              }
-              href={url(n)}
-              onClick={() => toggle(false)}
-            >
-              <Icon />
-              {label}
-              {book[n].length === 1 && <small>PRO</small>}
-            </a>,
-            n === start && (
-              <a key="monthly-cards" href={cardHref} onClick={openCards}>
-                <GalleryVerticalEnd aria-hidden="true" /> Monthly Cards
-              </a>
-            ),
-          ])}
+          {navGroups.map(([group, items]) => (
+            <div className="navGroup" key={group}>
+              <span className="navLabel">{group}</span>
+              {items.map(([label, n, Icon, isActive]) =>
+                n === null ? (
+                  <a key="monthly-cards" href={cardHref} onClick={openCards}>
+                    <Icon aria-hidden="true" /> {label}
+                  </a>
+                ) : (
+                  <a
+                    key={label}
+                    className={!plans && isActive ? "active" : ""}
+                    href={url(n)}
+                    onClick={() => {
+                      viewPlan(false);
+                      toggle(false);
+                    }}
+                  >
+                    <Icon aria-hidden="true" />
+                    {label}
+                    {book[n].length === 1 && <small>PRO</small>}
+                  </a>
+                ),
+              )}
+            </div>
+          ))}
         </nav>
-        <a href={url(2)} className="motto">
+        <a
+          href={url(2)}
+          className={"motto" + (!plans && p === 2 ? " active" : "")}
+          onClick={() => {
+            viewPlan(false);
+            toggle(false);
+          }}
+        >
           <Flower2 />
           Purpose, grace
           <br />
           and growth.
         </a>
       </aside>
-      <dialog ref={reminderDialog} className="reminderDialog" aria-labelledby="reminder-title"
-        onClose={() => remind(null)}>
-        <Reminders member={member} send={sendReminder} selectedDate={reminderDate} dialog={reminderDialog} />
+      <dialog
+        ref={reminderDialog}
+        className="reminderDialog"
+        aria-labelledby="reminder-title"
+        onClose={() => remind(null)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) reminderDialog.current.close();
+        }}
+      >
+        <Reminders
+          member={member}
+          send={sendReminder}
+          selectedDate={reminderDate}
+          dialog={reminderDialog}
+        />
       </dialog>
-      <dialog className="plannerDeck" aria-label="Monthly Cards" ref={cardsDialog}
-        onClose={() => showCard("")}>
-        <button onClick={() => cardsDialog.current.close()}><ChevronLeft /> Back to planner</button>
+      <dialog
+        className="plannerDeck"
+        aria-label="Monthly Cards"
+        ref={cardsDialog}
+        onClose={() => {
+          showCard("");
+          syncCardsFromStorage();
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) cardsDialog.current.close();
+        }}
+      >
+        <button onClick={() => cardsDialog.current.close()}>
+          <ChevronLeft /> Back to planner
+        </button>
         {cardUrl && <iframe title="2027 Monthly Cards" src={cardUrl} />}
       </dialog>
       <main inert={open}>
@@ -406,51 +670,109 @@ export default function Planner({
           >
             <Menu />
           </button>
-          <a className="brand mobile" href={url(0)}>
+          <a
+            className="brand mobile"
+            href={url(0)}
+            onClick={() => viewPlan(false)}
+          >
             Dear Her
           </a>
           <small>2027　 /　 INTENTIONAL LIVING</small>
-          <a className="profile" aria-label="My planner profile" href={url(1)}>
-            <span>{name || "My planner"}</span>{" "}
-            <b>{name?.[0]?.toUpperCase() || "♡"}</b>
-          </a>
+          <div className="headerRight">
+            <button
+              className={"planPill" + (plans ? " active" : "")}
+              onClick={() => viewPlan(!plans)}
+            >
+              {premium
+                ? "Premium"
+                : pending
+                  ? "Request pending"
+                  : "Free · Upgrade ↗"}
+            </button>
+            <a
+              className="profile"
+              aria-label="My planner profile"
+              href={url(1)}
+              onClick={() => viewPlan(false)}
+            >
+              <span>{name || "My planner"}</span>{" "}
+              <b>{name?.[0]?.toUpperCase() || "♡"}</b>
+            </a>
+          </div>
         </header>
         <div className="memberbar">
-          <a href="/?print=1#print" style={{alignSelf:"center",paddingBlock:12}}>Order print copy</a>
-          <button className="reminderTrigger" onClick={() => remind({})}>
-            <Bell aria-hidden="true" /> Reminders
-          </button>
-          <button onClick={() => viewPlan(true)}>
-            {premium
-              ? "Premium"
-              : pending
-                ? "Request pending"
-                : "Free edition · Explore Premium"}{" "}
-            ↗
-          </button>
+          <div className="barGroup">
+            <Backup
+              member={member}
+              data={data}
+              ready={ready}
+              book={book}
+              replace={setData}
+              download={download}
+            />
+            <button className="reminderTrigger" onClick={() => remind({})}>
+              <Bell aria-hidden="true" /> Reminders
+            </button>
+            <a className="barLink" href="/?print=1#print">
+              Order print copy
+            </a>
+          </div>
           <form
             action="/account"
             method="post"
             onSubmit={() => {
-              try{localStorage.removeItem("dh.offline")}catch{}
+              try {
+                localStorage.removeItem("dh.offline");
+              } catch {}
               if (typeof BroadcastChannel === "function")
                 new BroadcastChannel("dearher").postMessage("logout");
             }}
           >
             <input type="hidden" name="mode" value="logout" />
-            <button>Sign out</button>
+            <button className="signoutBtn">Sign out</button>
           </form>
         </div>
-        <Backup member={member} data={data} ready={ready} book={book} replace={setData} download={download}/>
         {founder && !plans && (
           <div className="editionBar">
             <a className="plannerCards" href={cardHref} onClick={openCards}>
               <GalleryVerticalEnd aria-hidden="true" /> Monthly Cards
             </a>
-            <button aria-pressed={reading&&textMode} onClick={()=>{mode(true);read(true);setFocus(false);if(!reading&&!p&&book[data.lastRead]?.length>1)location.hash=url(+data.lastRead)}}>{!reading&&!p&&Number(data.lastRead)>0?"Resume reading":"Reading mode"}</button>
-            <button aria-pressed={reading&&!textMode} onClick={() => {mode(false);read(!reading);setFocus(false)}}>
-              <BookOpen /> {reading ? "Interactive planner" : "Founder Edition"}
-            </button>
+            <div className="modeSwitch" role="group" aria-label="View mode">
+              <button
+                aria-pressed={!reading}
+                onClick={() => {
+                  mode(false);
+                  read(false);
+                  setFocus(false);
+                }}
+              >
+                Interactive
+              </button>
+              <button
+                aria-pressed={reading && !textMode}
+                onClick={() => {
+                  mode(false);
+                  read(true);
+                  setFocus(false);
+                }}
+              >
+                <BookOpen aria-hidden="true" /> Founder Edition
+              </button>
+              <button
+                aria-pressed={reading && textMode}
+                onClick={() => {
+                  mode(true);
+                  read(true);
+                  setFocus(false);
+                  if (!reading && !p && book[data.lastRead]?.length > 1)
+                    location.hash = url(+data.lastRead);
+                }}
+              >
+                {!reading && !p && Number(data.lastRead) > 0
+                  ? "Resume reading"
+                  : "Reading mode"}
+              </button>
+            </div>
             {reading && (
               <label>
                 Page{" "}
@@ -474,7 +796,15 @@ export default function Planner({
         )}
         {plans || locked ? (
           <section className="plans">
-            <small>DEAR HER / MEMBERSHIP</small>
+            <button
+              type="button"
+              className="backToPlanner"
+              onClick={returnToPlanner}
+            >
+              <ChevronLeft aria-hidden="true" />{" "}
+              {locked ? "Back to January" : "Back to planner"}
+            </button>
+            <small>DEAR HER / ACCOUNT &amp; MEMBERSHIP</small>
             <h1>
               {premium
                 ? "Your full year is open"
@@ -482,30 +812,42 @@ export default function Planner({
                   ? "Request received"
                   : locked
                     ? (p ? title : month) + " is in Premium"
-                    : "Choose your edition"}
+                    : "Account & membership"}
             </h1>
             <p>
               {pending
-                ? "Watch your email for a private quote and payment details. Keep using Free until payment is verified, then refresh."
+                ? "Watch your email for a private quote and payment details. Keep using Free until payment is verified, then refresh or choose Check access."
                 : member.email}
             </p>
-            {plans && googleLink}
             <div className="split">
               <section className="paper">
                 <h3>Free</h3>
                 <p>
                   Vision board, annual priorities, faith and gratitude, a letter
-                  to yourself and January’s calendar, actions and reflections.
+                  to yourself, January’s calendar, actions, reflections and
+                  January’s monthly card.
                 </p>
-                <a className="btn" href="/#0/0" onClick={() => viewPlan(false)}>
+                <a
+                  className="btn"
+                  href={locked ? "/#0/0" : url(p)}
+                  onClick={(e) => {
+                    if (!locked) {
+                      e.preventDefault();
+                      viewPlan(false);
+                    } else {
+                      viewPlan(false);
+                    }
+                  }}
+                >
                   Open planner
                 </a>
               </section>
               <section className="paper">
                 <h3>Premium · 2027</h3>
                 <p>
-                  All twelve months, money, career, wellness, relationships,
-                  travel, colouring, notes and year-end review.
+                  All twelve months, all twelve monthly cards, money, career,
+                  wellness, relationships, travel, four colouring pages, notes
+                  and year-end review.
                 </p>
                 {!premium && !pending ? (
                   <form action="/account" method="post">
@@ -513,20 +855,144 @@ export default function Planner({
                     <button className="btn">Request Premium →</button>
                     <p>
                       We email a private quote and payment details to your
-                      account email. Access opens after staff verify payment. No online charge.
+                      account email. Access opens after staff verify payment. No
+                      online charge.
                     </p>
                   </form>
+                ) : premium ? (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => viewPlan(false)}
+                  >
+                    Return to planner
+                  </button>
                 ) : (
                   <a className="btn" href="/">
-                    {premium ? "Explore your planner" : "Check access"}
+                    Check access
                   </a>
                 )}
               </section>
             </div>
+            {plans && (
+              <div className="accountSettings">
+                <section className="paper">
+                  <h3>Profile details</h3>
+                  <p>
+                    Signed in as <strong>{member.email}</strong>
+                  </p>
+                  {saveProfile && (
+                    <form
+                      className="accountForm"
+                      onSubmit={handleSaveProfile}
+                    >
+                      <label>
+                        Display name
+                        <input
+                          type="text"
+                          value={profileName}
+                          maxLength={60}
+                          placeholder="How should we greet you?"
+                          onChange={(e) => {
+                            setProfileName(e.target.value);
+                            setProfileMsg("");
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="submit"
+                        className="btn"
+                        disabled={profileBusy || !profileName.trim()}
+                      >
+                        {profileBusy ? "Saving…" : "Save name"}
+                      </button>
+                      {profileMsg && <p role="status">{profileMsg}</p>}
+                    </form>
+                  )}
+                  <div className="accountLinks">
+                    <a href="/?print=1#print">Order physical planner →</a>
+                    <a href="/?help=1#help">Help, privacy &amp; support →</a>
+                  </div>
+                </section>
+                <section className="paper">
+                  <h3>Sign-in &amp; security</h3>
+                  {member.googleLinked ? (
+                    <p role="status">
+                      Google sign-in connected ✓ ({member.email})
+                    </p>
+                  ) : (
+                    googleLink
+                  )}
+                  {changePassword && (
+                    <details className="passwordBox">
+                      <summary>Change password</summary>
+                      <form
+                        className="accountForm"
+                        onSubmit={handleChangePassword}
+                      >
+                        <label>
+                          Current password
+                          <input
+                            type="password"
+                            name="current"
+                            required
+                            autoComplete="current-password"
+                            maxLength={128}
+                          />
+                        </label>
+                        <label>
+                          New password (10+ characters)
+                          <input
+                            type="password"
+                            name="next"
+                            required
+                            autoComplete="new-password"
+                            minLength={10}
+                            maxLength={128}
+                          />
+                        </label>
+                        <label>
+                          Repeat new password
+                          <input
+                            type="password"
+                            name="confirm"
+                            required
+                            autoComplete="new-password"
+                            minLength={10}
+                            maxLength={128}
+                          />
+                        </label>
+                        <button
+                          type="submit"
+                          className="btn"
+                          disabled={pwBusy}
+                        >
+                          {pwBusy ? "Updating…" : "Update password"}
+                        </button>
+                        {pwMsg && <p role="status">{pwMsg}</p>}
+                      </form>
+                    </details>
+                  )}
+                </section>
+              </div>
+            )}
           </section>
         ) : (
           <article key={p + "-" + m}>
-            {reading && textMode ? <Reader book={book} p={p} order={order} data={data} set={set} mode={mode} url={url} member={member} focus={focus} setFocus={setFocus}/> : reading && founder ? (
+            {reading && textMode ? (
+              <Reader
+                book={book}
+                p={p}
+                order={order}
+                data={data}
+                set={set}
+                mode={mode}
+                url={url}
+                member={member}
+                focus={focus}
+                setFocus={setFocus}
+              />
+            ) : reading && founder ? (
               <div className="founderView">
                 <h1 className="editionTitle">
                   {p ? title : "Dear Her · Becoming Her Best Self"}
@@ -552,7 +1018,15 @@ export default function Planner({
                   </div>
                   <img alt="" src="/image2.png" />
                 </div>
-                <Wellbeing data={data} set={set} m={m} month={month} calendar={calendar} book={book} start={start}/>
+                <Wellbeing
+                  data={data}
+                  set={set}
+                  m={m}
+                  month={month}
+                  calendar={calendar}
+                  book={book}
+                  start={start}
+                />
                 <div className="row month">
                   <h2>{month} 2027</h2>
                   {picker}
@@ -629,6 +1103,33 @@ export default function Planner({
                     {picker}
                   </div>
                 )}
+                {(p === 1 || p === 2) && (
+                  <div className="tabs">
+                    <a className={p === 1 ? "on" : ""} href={url(1)}>
+                      This belongs to her
+                    </a>
+                    <a className={p === 2 ? "on" : ""} href={url(2)}>
+                      Dear beautiful woman
+                    </a>
+                  </div>
+                )}
+                {colouringPages.includes(p) && (
+                  <div className="tabs">
+                    {colouringPages.map((id) => (
+                      <a
+                        key={id}
+                        className={
+                          (p === id ? "on " : "") +
+                          (book[id].length === 1 ? "lockedTab" : "")
+                        }
+                        href={url(id)}
+                      >
+                        {book[id][0]}
+                        {book[id].length === 1 && <small>PRO</small>}
+                      </a>
+                    ))}
+                  </div>
+                )}
                 <h1>{title}</h1>
                 <p className="intro">{subtitle}</p>
                 {p === 68 ? (
@@ -643,10 +1144,14 @@ export default function Planner({
                       {months.map((n) => (
                         <a
                           key={n}
-                          className={p === n ? "on" : ""}
+                          className={
+                            (p === n ? "on " : "") +
+                            (book[n].length === 1 ? "lockedTab" : "")
+                          }
                           href={url(n)}
                         >
                           {book[n][0].slice(0, 3)}
+                          {book[n].length === 1 && <small>PRO</small>}
                         </a>
                       ))}
                     </div>
@@ -657,7 +1162,9 @@ export default function Planner({
                         ))}
                         {calendar(m).map(({ day: d, col }) => (
                           <button
-                            key={d} aria-label={d+" "+month+" 2027"} aria-pressed={day===d}
+                            key={d}
+                            aria-label={d + " " + month + " 2027"}
+                            aria-pressed={day === d}
                             style={{ gridColumn: col }}
                             className={
                               (day === d ? "on " : "") +
@@ -670,47 +1177,71 @@ export default function Planner({
                         ))}
                       </div>
                       <section className="paper">
-                        <h3>
-                          {day} {month}
-                        </h3>
-                        <button className="reminderTrigger" onClick={() => remind({
-                          day: "2027-" + String(m + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0"),
-                        })}><Bell aria-hidden="true" /> Set reminder</button>
+                        <div className="row">
+                          <h3>
+                            {day} {month}
+                          </h3>
+                          <span>
+                            {notedDatesCount}{" "}
+                            {notedDatesCount === 1 ? "date" : "dates"} noted
+                          </span>
+                        </div>
+                        <button
+                          className="reminderTrigger"
+                          onClick={() =>
+                            remind({
+                              day:
+                                "2027-" +
+                                String(m + 1).padStart(2, "0") +
+                                "-" +
+                                String(day).padStart(2, "0"),
+                            })
+                          }
+                        >
+                          <Bell aria-hidden="true" /> Set reminder
+                        </button>
                         <p>Dates to remember</p>
                         {field(p + "date" + day, "Date notes", 7)}
                       </section>
                     </div>
                   </>
                 ) : p === 4 ? (
-                  <div className="cards vision">
-                    {fields.map((s, i) => {
-                      let k = "photo" + i;
-                      return (
-                        <section key={s}>
-                          <img
-                            alt=""
-                            src={data[k] || "/image" + art[i] + ".png"}
-                          />
-                          <h3>{s}</h3>
-                          {field(p + "-" + i, s)}
-                          <label className="upload">
-                            <Plus />
-                            {data[k] ? "Change" : "Add"} photo
-                            <input
-                              type="file"
-                              accept="image/png,image/jpeg,image/webp"
-                              onChange={(e) => photo(e, k)}
+                  <>
+                    {photoError && (
+                      <p role="alert" className="inlineAlert">
+                        {photoError}
+                      </p>
+                    )}
+                    <div className="cards vision">
+                      {fields.map((s, i) => {
+                        let k = "photo" + i;
+                        return (
+                          <section key={s}>
+                            <img
+                              alt=""
+                              src={data[k] || "/image" + art[i] + ".png"}
                             />
-                          </label>
-                          {data[k] && (
-                            <button onClick={() => set(k, "")}>
-                              Remove photo
-                            </button>
-                          )}
-                        </section>
-                      );
-                    })}
-                  </div>
+                            <h3>{s}</h3>
+                            {field(p + "-" + i, s)}
+                            <label className="upload">
+                              <Plus />
+                              {data[k] ? "Change" : "Add"} photo
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                onChange={(e) => photo(e, k)}
+                              />
+                            </label>
+                            {data[k] && (
+                              <button onClick={() => set(k, "")}>
+                                Remove photo
+                              </button>
+                            )}
+                          </section>
+                        );
+                      })}
+                    </div>
+                  </>
                 ) : !fields.length ? (
                   <Sketch
                     id={p}
@@ -719,23 +1250,55 @@ export default function Planner({
                   />
                 ) : (
                   <>
-                    {p >= 5 && p <= 11 && (
+                    {p >= 6 && p <= 11 && (
                       <div className="tabs">
                         {book.slice(6, 12).map(([s], i) => (
                           <a
-                            className={p === i + 6 ? "on" : ""}
+                            className={
+                              (p === i + 6 ? "on " : "") +
+                              (book[i + 6].length === 1 ? "lockedTab" : "")
+                            }
                             key={s}
                             href={url(i + 6)}
                           >
                             {s}
+                            {book[i + 6].length === 1 && <small>PRO</small>}
                           </a>
                         ))}
                       </div>
                     )}
                     {(p === 3 || p === 65) && (
                       <div className="tabs">
-                        <a href={url(3)}>Future me</a>
-                        <a href={url(65)}>Letter to 2028</a>
+                        <a className={p === 3 ? "on" : ""} href={url(3)}>
+                          Future me
+                        </a>
+                        <a
+                          className={
+                            (p === 65 ? "on " : "") +
+                            (book[65].length === 1 ? "lockedTab" : "")
+                          }
+                          href={url(65)}
+                        >
+                          Letter to 2028
+                          {book[65].length === 1 && <small>PRO</small>}
+                        </a>
+                      </div>
+                    )}
+                    {(p === 64 || p === 67) && (
+                      <div className="tabs">
+                        <a className={p === 64 ? "on" : ""} href={url(64)}>
+                          Year in review
+                        </a>
+                        <a
+                          className={
+                            (p === 67 ? "on " : "") +
+                            (book[67].length === 1 ? "lockedTab" : "")
+                          }
+                          href={url(67)}
+                        >
+                          With grace
+                          {book[67].length === 1 && <small>PRO</small>}
+                        </a>
                       </div>
                     )}
                     <div className="split">
@@ -756,6 +1319,11 @@ export default function Planner({
                             </div>
                           );
                         })}
+                        {p === 5 && (
+                          <a className="btn" href={url(6)}>
+                            Explore life areas <ArrowRight />
+                          </a>
+                        )}
                       </div>
                       <div className="illustration">
                         <img alt="" src={"/image" + ((p % 3) + 1) + ".png"} />
@@ -789,7 +1357,8 @@ export default function Planner({
           </article>
         )}
         <footer>
-          <span role="status">{status}</span><a href="/?print=1#help">Help &amp; policies</a>
+          <span role="status">{status}</span>
+          <a href="/?help=1#help">Help &amp; policies</a>
           <button onClick={download}>
             <Download /> Export data
           </button>
@@ -799,15 +1368,17 @@ export default function Planner({
         </footer>
       </main>
       <div className="dock" inert={open}>
-        {[0, 1, 4, 5, 6].map((j, i) => {
-          let [, n, Icon] = nav[j];
-          return (
-            <a key={j} href={url(n)} className={p === n ? "current" : ""}>
-              <Icon />
-              {["Home", "Vision", "Planner", "Journal", "Letters"][i]}
-            </a>
-          );
-        })}
+        {dockItems.map(([label, n, Icon, isActive]) => (
+          <a
+            key={label}
+            href={url(n)}
+            className={!plans && isActive ? "current" : ""}
+            onClick={() => viewPlan(false)}
+          >
+            <Icon />
+            {label}
+          </a>
+        ))}
       </div>
     </div>
   );

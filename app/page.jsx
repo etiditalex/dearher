@@ -1,4 +1,5 @@
 import { processReminder } from "./reminder-mail.mjs";
+import { saveProfileName, updatePassword } from "./actions.mjs";
 import GoogleAccess from "./GoogleAccess.jsx";
 import { mailEnabled } from "./mail.mjs";
 import Landing from "./Landing.jsx";
@@ -25,7 +26,13 @@ export default async function Page({ searchParams }) {
     return (
       <Planner
         sendReminder={mailEnabled()?reminderAction:null}
-        googleLink={clientId ? <GoogleAccess clientId={clientId} link /> : null}
+        saveProfile={saveProfileName}
+        changePassword={updatePassword}
+        googleLink={
+          clientId && !member.googleLinked ? (
+            <GoogleAccess clientId={clientId} link />
+          ) : null
+        }
         member={{ ...member }}
         showPlans={!!q.plans}
         book={accessible}
@@ -39,7 +46,16 @@ export default async function Page({ searchParams }) {
       />
     );
   }
-  if (!q.signup && !q.login && !q.reset && !q.error) return <Landing help={<Help/>} printEdition={<Print submitOrder={order} defaultEmail={member?.email || ""} />} />;
+  if (!q.signup && !q.login && !q.reset && !q.error)
+    return (
+      <Landing
+        signedIn={!!member}
+        help={<Help defaultEmail={member?.email || ""} signedIn={!!member} />}
+        printEdition={
+          <Print submitOrder={order} defaultEmail={member?.email || ""} />
+        }
+      />
+    );
   const automated = !!q.reset && mailEnabled(),
     recover = automated && !!q.request,
     reset = !!q.reset,
@@ -105,6 +121,9 @@ export default async function Page({ searchParams }) {
               }
             />
             {[
+              ...(!login && !reset
+                ? [["name", "Your name (optional)", "text", "name"]]
+                : []),
               reset && !recover
                 ? ["code", "Recovery code", "text", "one-time-code"]
                 : ["email", "Your email", "email", "email"],
@@ -129,7 +148,12 @@ export default async function Page({ searchParams }) {
                     strokeWidth="1.5"
                     strokeLinejoin="round"
                   >
-                    {type === "email" ? (
+                    {name === "name" ? (
+                      <>
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" />
+                      </>
+                    ) : type === "email" ? (
                       <>
                         <rect x="2" y="4" width="20" height="16" rx="2" />
                         <path d="m2 5 10 8 10-8" />
@@ -142,14 +166,18 @@ export default async function Page({ searchParams }) {
                     )}
                   </svg>
                   <input
-                    required
+                    required={name !== "name"}
                     aria-label={label}
                     placeholder={label}
                     type={type}
                     name={name}
                     autoComplete={auto}
-                    minLength={type === "password" ? 10 : 1}
-                    maxLength={type === "email" ? 254 : 128}
+                    minLength={
+                      name === "name" ? undefined : type === "password" ? 10 : 1
+                    }
+                    maxLength={
+                      name === "name" ? 60 : type === "email" ? 254 : 128
+                    }
                   />
                 </label>
               ))}

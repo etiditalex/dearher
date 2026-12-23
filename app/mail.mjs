@@ -203,3 +203,107 @@ export async function printOrderEmail(order) {
   ]);
   return { customer, admin };
 }
+
+export async function upgradeRequestEmail(member) {
+  if (!mailEnabled() || !member?.id || !member?.email)
+    return { customer: false, admin: false };
+  const customerEmail = String(member.email).trim().toLowerCase();
+  const adminEmail = (
+    process.env.DH_ORDERS_EMAIL ||
+    process.env.DH_ADMIN_EMAIL ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  const validCustomer =
+    address.test(customerEmail) && customerEmail.length <= 254;
+  const validAdmin = address.test(adminEmail) && adminEmail.length <= 254;
+  const day = new Date().toISOString().slice(0, 10);
+  const key = (role, to) =>
+    createHash("sha256")
+      .update("upgrade:" + role + ":" + member.id + ":" + day + ":" + to)
+      .digest("hex");
+  const displayName =
+    member.name && member.name !== "Reader" ? member.name : "Dear Her reader";
+  const customerUrl = "https://dearher.africa/?plans=1";
+  const adminUrl = "https://dearher.africa/admin";
+  const [customer, admin] = await Promise.all([
+    validCustomer
+      ? sendResend(
+          "upgrade-customer",
+          {
+            to: [customerEmail],
+            ...(validAdmin ? { reply_to: adminEmail } : {}),
+            subject: "Dear Her 2027 Premium request received",
+            text: [
+              "We received your Premium request",
+              "Thank you, " +
+                displayName +
+                ". Our team will email you a private quote and payment instructions shortly. Keep using your Free planner until payment is verified, then refresh or choose Check access.",
+              "View membership — " + customerUrl,
+              "No online charge has been taken. Dear Her",
+            ].join("\n\n"),
+            html: `<div style="background:#fcf6f2;padding:28px 16px;color:#402d34;font:16px/1.6 Arial,sans-serif"><div style="max-width:480px;margin:auto;background:white;padding:28px;border-radius:16px"><strong style="letter-spacing:3px;color:#865164">DEAR HER</strong><h1 style="font:28px Georgia,serif">We received your Premium request</h1><p>Thank you, ${escapeHtml(displayName)}. Our team will email you a private quote and payment instructions shortly. Keep using your Free planner until payment is verified, then refresh or choose Check access.</p><p><a style="display:inline-block;background:#703d50;color:white;padding:12px 20px;border-radius:24px;text-decoration:none" href="${customerUrl}">View membership</a></p><p style="font-size:13px;color:#685d62">No online charge has been taken.</p></div></div>`,
+          },
+          key("customer", customerEmail),
+        )
+      : false,
+    validAdmin
+      ? sendResend(
+          "upgrade-admin",
+          {
+            to: [adminEmail],
+            ...(validCustomer ? { reply_to: customerEmail } : {}),
+            subject: "New Dear Her Premium request · " + customerEmail,
+            text: [
+              "New Premium upgrade request",
+              displayName +
+                " (" +
+                customerEmail +
+                ") requested Dear Her 2027 Premium access.",
+              "Review request — " + adminUrl,
+              "Share a private quote and verify payment before approving Premium.",
+            ].join("\n\n"),
+            html: `<div style="background:#fcf6f2;padding:28px 16px;color:#402d34;font:16px/1.6 Arial,sans-serif"><div style="max-width:480px;margin:auto;background:white;padding:28px;border-radius:16px"><strong style="letter-spacing:3px;color:#865164">DEAR HER</strong><h1 style="font:28px Georgia,serif">New Premium upgrade request</h1><p><strong>${escapeHtml(displayName)}</strong> (${escapeHtml(customerEmail)}) requested Dear Her 2027 Premium access.</p><p><a style="display:inline-block;background:#703d50;color:white;padding:12px 20px;border-radius:24px;text-decoration:none" href="${adminUrl}">Review in Admin</a></p><p style="font-size:13px;color:#685d62">Share a private quote and verify payment before approving Premium.</p></div></div>`,
+          },
+          key("admin", adminEmail),
+        )
+      : false,
+  ]);
+  return { customer, admin };
+}
+
+export async function supportRequestEmail({ ref, email, message }) {
+  if (!mailEnabled() || !ref) return false;
+  const adminEmail = (
+    process.env.DH_ORDERS_EMAIL ||
+    process.env.DH_ADMIN_EMAIL ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  const customerEmail = String(email || "").trim().toLowerCase();
+  if (!address.test(adminEmail) || adminEmail.length > 254) return false;
+  const validCustomer =
+    address.test(customerEmail) && customerEmail.length <= 254;
+  const key = createHash("sha256")
+    .update("support:admin:" + ref + ":" + adminEmail)
+    .digest("hex");
+  const adminUrl = "https://dearher.africa/admin?inbox=1";
+  return sendResend(
+    "support-admin",
+    {
+      to: [adminEmail],
+      ...(validCustomer ? { reply_to: customerEmail } : {}),
+      subject: "New Dear Her support message · " + ref,
+      text: [
+        "New support request (" + ref + ")",
+        "From: " + customerEmail,
+        String(message || ""),
+        "Open inbox — " + adminUrl,
+      ].join("\n\n"),
+      html: `<div style="background:#fcf6f2;padding:28px 16px;color:#402d34;font:16px/1.6 Arial,sans-serif"><div style="max-width:520px;margin:auto;background:white;padding:28px;border-radius:16px"><strong style="letter-spacing:3px;color:#865164">DEAR HER</strong><h1 style="font:28px Georgia,serif">New support request</h1><p style="font-size:14px;color:#685d62">Reference: <strong>${escapeHtml(ref)}</strong> · From: <strong>${escapeHtml(customerEmail)}</strong></p><p style="white-space:pre-wrap;background:#fcf6f2;padding:14px 16px;border-radius:12px">${escapeHtml(message)}</p><p><a style="display:inline-block;background:#703d50;color:white;padding:12px 20px;border-radius:24px;text-decoration:none" href="${adminUrl}">Open Print &amp; support inbox</a></p></div></div>`,
+    },
+    key,
+  );
+}

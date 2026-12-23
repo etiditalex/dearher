@@ -7,30 +7,47 @@ const months =
   );
 export default function Deck({ month, premium, reader, title, images, copy }) {
   const [embedded, setEmbedded] = useState(false);
+  const [noted, setNoted] = useState({});
   useEffect(() => { setEmbedded(window.self !== window.top); }, []);
   const [side, flip] = useState(0),
     dialog = useRef(null);
   const [note, write] = useState(""),
     [status, report] = useState("");
-  const key = "dearher:cards:2027:" + reader + ":" + month;
+  const prefix = "dearher:cards:2027:" + reader + ":";
+  const key = prefix + month;
   const open = images.length > 0;
   useEffect(() => {
-    if (!reader || !open) return;
+    if (!reader) return;
     try {
-      write(localStorage.getItem(key) || "");
-      report("Saved here. Open your planner to sync if enabled.");
+      const found = {};
+      for (let i = 1; i <= 12; i++) {
+        if (localStorage.getItem(prefix + i)?.trim()) found[i] = true;
+      }
+      setNoted(found);
+      if (open) {
+        write(localStorage.getItem(key) || "");
+        report("Saved here. Open your planner to sync if enabled.");
+      }
     } catch {
-      report("Browser storage unavailable. Copy your words before leaving.");
+      if (open)
+        report("Browser storage unavailable. Copy your words before leaving.");
     }
-  }, [reader, key, open]);
+  }, [reader, prefix, key, open]);
   useEffect(()=>{
-    const refresh=e=>{if(e.key===key)write(e.newValue||"")};
+    const refresh=e=>{
+      if(e.key===key)write(e.newValue||"");
+      if(e.key?.startsWith(prefix)){
+        const n=Number(e.key.slice(prefix.length));
+        if(n>=1&&n<=12)setNoted(old=>({...old,[n]:Boolean(e.newValue?.trim())}));
+      }
+    };
     window.addEventListener("storage",refresh);
     return ()=>window.removeEventListener("storage",refresh);
-  },[key]);
+  },[key,prefix]);
   function save(e) {
     const value = e.target.value;
     write(value);
+    setNoted((old) => ({ ...old, [month]: Boolean(value.trim()) }));
     try {
       localStorage.setItem(key,value);
       report("Saved here. Open your planner to sync if enabled.");
@@ -45,9 +62,12 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
     <div className="monthly">
       {!embedded && <div className="mcTop">
         <a href="/">DEAR HER</a>
-        <a href={reader ? "/" : "/?login=1&cards=1"}>
-          {reader ? "Open planner ↗" : "Sign in ↗"}
-        </a>
+        <div className="mcTopLinks">
+          {reader && !premium && <a href="/?plans=1">Membership</a>}
+          <a href={reader ? "/" : "/?login=1&cards=1"}>
+            {reader ? "Open planner ↗" : "Sign in ↗"}
+          </a>
+        </div>
       </div>}
       <main>
         <small>2027 &nbsp; / &nbsp; COLLECTION</small>
@@ -75,7 +95,13 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
                     Enlarge
                   </button>
                 </div>
-                <dialog ref={dialog} aria-label="Enlarged card">
+                <dialog
+                  ref={dialog}
+                  aria-label="Enlarged card"
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) dialog.current.close();
+                  }}
+                >
                   <button onClick={() => dialog.current.close()}>
                     <X /> Close
                   </button>
@@ -113,6 +139,10 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
                 <a
                   key={name}
                   href={"/cards?month=" + (i + 1)}
+                  className={
+                    (noted[i + 1] ? "mcNoted " : "") +
+                    (!premium && i ? "mcPro" : "")
+                  }
                   aria-label={name + (!premium && i ? " Premium" : "")}
                   aria-current={month === i + 1 ? "page" : undefined}
                 >

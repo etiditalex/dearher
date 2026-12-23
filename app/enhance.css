@@ -12,7 +12,42 @@
 #help a,#help summary{min-height:48px}
 #help a,.backupBar button,.dhTools a{font-weight:600;text-decoration:underline;text-underline-offset:3px;display:inline-block;padding-block:11px}
 .shell .memberbar,.shell .editionBar,.backupBar,.readActions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
-.backupBar{font-size:14px;margin-bottom:12px;color:#653746}
+.backupBar{font-size:14px;margin:0;color:#653746}
+.backupBar.hasConflict button{background:#894758;color:white;border-radius:20px;padding:6px 13px;text-decoration:none}
+.headerRight{display:flex;align-items:center;gap:10px;min-width:0;max-width:72%}
+.headerRight .profile{max-width:100%}
+.planPill{display:inline-flex;align-items:center;min-height:38px;padding:6px 14px;border-radius:24px;background:#f6e8e5;color:#733749;font-size:13px;font-weight:600;white-space:nowrap}
+.planPill:hover,.planPill.active{background:#894758;color:white}
+.barGroup{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0}
+.barLink,.signoutBtn{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:var(--rose)}
+.navGroup{display:grid;gap:4px;margin-bottom:14px}
+.navLabel{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#89475899;font-weight:700;padding:4px 11px 2px}
+.motto.active{text-decoration:underline;text-underline-offset:4px}
+.modeSwitch{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.editionBar .modeSwitch button[aria-pressed=true]{background:#28483d;border-color:#28483d;color:white}
+.backToPlanner{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--rose);font-weight:600;margin-bottom:10px}
+.accountSettings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:19px;margin-top:20px}
+.accountForm{display:grid;gap:12px;margin-top:14px}
+.accountForm label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.accountForm input{font-size:16px;width:100%;min-height:44px;background:#fcf8f4;border:1px solid #d7c3be;border-radius:10px;padding:10px 12px}
+.accountForm .btn{margin-top:4px}
+.accountForm [role=status]{color:var(--rose);font-weight:600;margin:0}
+.accountLinks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:18px;padding-top:14px;border-top:1px solid #f0e2df}
+.accountLinks a{display:inline-flex;align-items:center;min-height:44px;color:var(--rose);font-weight:600;font-size:14px}
+.passwordBox{margin-top:14px;border-top:1px solid #f0e2df;padding-top:10px}
+.passwordBox summary{cursor:pointer;font-weight:600;color:var(--rose);min-height:44px;display:flex;align-items:center}
+.tabs a{gap:6px}
+.tabs a small{font-size:9px;letter-spacing:.12em;opacity:.85}
+.tabs a.lockedTab{opacity:.78}
+.sketchTools{flex-wrap:wrap;gap:10px 14px;justify-content:center}
+.sketchGroup{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+.toolChip{display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:6px 12px;border-radius:20px;background:#f6e8e5;color:#432d31;font-size:13px;font-weight:600}
+.toolChip.on{background:var(--rose);color:white}
+.toolChip:disabled{opacity:.45;cursor:default}
+.inlineAlert{color:#9a2442;font-weight:600;margin:0 0 12px}
+@media(max-width:760px){.accountSettings{grid-template-columns:1fr}.planPill{padding:6px 10px;font-size:12px}}
+@media(max-width:420px){.headerRight{gap:6px}.planPill{max-width:130px;overflow:hidden;text-overflow:ellipsis}}
+@media print{.memberbar,.planPill,.backToPlanner,.sketchTools,.accountSettings{display:none!important}}
 .dhTools{background:#fffaf6;color:#402d34;width:min(94vw,480px);max-height:86dvh;border:0;border-radius:22px;padding:22px;font:16px/1.5 system-ui;overflow:auto;overflow-wrap:anywhere}
 .dhTools::backdrop{background:#21181b88}
 .dhTools button,.readActions button{background:#f2e2dc;color:#512838;border-radius:24px;font:600 14px/1.3 system-ui;padding:10px 15px;min-height:44px;margin:3px 2px}
