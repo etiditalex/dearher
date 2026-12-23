@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Search,
   ClipboardList,
+  Package,
   History,
   Download,
   LogOut,
@@ -12,8 +13,15 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 const date = (t) => new Date(t + 10800000).toISOString().slice(0, 10);
-export default function Dashboard({ members, events, actor, notice }) {
-  const [tab, go] = useState("Overview"),
+export default function Dashboard({
+  members,
+  events,
+  actor,
+  notice,
+  inbox,
+  initialTab = "Overview",
+}) {
+  const [tab, go] = useState(initialTab),
     [query, search] = useState(""),
     [order, sort] = useState("Newest"),
     [range, period] = useState(7),
@@ -37,6 +45,11 @@ export default function Dashboard({ members, events, actor, notice }) {
     search("");
     setPage(0);
     select(null);
+    if (typeof window !== "undefined") {
+      const target = s === "Print & support" ? "/admin?inbox=1" : "/admin";
+      if (location.pathname + location.search !== target)
+        history.replaceState(null, "", target);
+    }
   }
   const days = Array.from({ length: range }, (_, i) =>
     date(Date.now() - (range - 1 - i) * 86400000),
@@ -89,6 +102,7 @@ export default function Dashboard({ members, events, actor, notice }) {
             ["Overview", LayoutDashboard],
             ["Members", Users],
             ["Requests", ClipboardList],
+            ["Print & support", Package],
             ["Activity", History],
           ].map(([s, I]) => (
             <button
@@ -100,7 +114,6 @@ export default function Dashboard({ members, events, actor, notice }) {
               {s}
             </button>
           ))}
-          <a href="/admin?inbox=1"><ClipboardList />Print &amp; support</a>
           <a href="/admin/export">
             <Download />
             Export CSV
@@ -153,7 +166,9 @@ export default function Dashboard({ members, events, actor, notice }) {
           </div>
         )}
         <div className={home ? "dhGrid" : ""}>
-          {tab === "Activity" ? (
+          {tab === "Print & support" ? (
+            inbox
+          ) : tab === "Activity" ? (
             activity
           ) : (
             <section>

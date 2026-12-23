@@ -216,6 +216,7 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   await call("review", cookie, "", "/admin/session", 403);
   const admin = await call("login", "", "", "/admin/session");
   await call("", admin, "Total members", "/admin");
+  await call("", admin, "dhSidebar", "/admin?inbox=1");
   await call("", admin, "a@example.org", "/admin/export");
   await call("logout", admin, "", "/admin/session");
   await call("", admin, "Admin sign in", "/admin");

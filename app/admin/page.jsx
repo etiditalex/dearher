@@ -66,11 +66,13 @@ export default async function Admin({ searchParams }) {
         </form>
       </div>
     );
-  if(q.inbox) return <Inbox page={Math.max(0,Math.min(100000,parseInt(q.page)||0))} notice={q.notice}/>;
   const { members, events } = await overview();
+  const page = Math.max(0, Math.min(100000, parseInt(q.page) || 0));
   return (
     <Dashboard
       actor={actor}
+      initialTab={q.inbox ? "Print & support" : "Overview"}
+      inbox={<Inbox page={page} notice={q.notice} />}
       members={members.map((m) => ({ ...m }))}
       events={events.map((e) => ({ ...e }))}
       notice={

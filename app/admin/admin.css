@@ -125,6 +125,7 @@
 }
 .dhNav .chosen,
 .dhNav button:hover,
+.dhNav a:hover,
 .dhReader:hover,
 .dhReader:has([aria-expanded="true"]) {
   background: #fff6e6;
@@ -342,4 +343,65 @@
   content: "";
   flex: 1;
   border-top: 1px solid #dedbd7;
+}
+.dhInbox {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.dhMeta {
+  color: #686863;
+  font-size: 13px;
+  display: block;
+}
+.dhBadge {
+  display: inline-block;
+  background: #fff6e6;
+  color: #865209;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 20px;
+}
+.dhNotice {
+  background: #fff6e6;
+  color: #865209 !important;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.dhTicket h2 {
+  margin: 8px 0 4px;
+}
+.dhContact {
+  color: #222 !important;
+}
+.dhContact a {
+  color: #865209;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dhTicketForm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.dhTicketForm select {
+  background: #f5f5f3;
+  color: #222;
+  padding: 8px 12px;
+  border-radius: 10px;
+  max-width: 100%;
+  font-size: 15px;
+}
+.dhTicketForm button {
+  background: #222;
+  color: white;
+  padding: 0 18px;
+  border-radius: 10px;
+  justify-content: center;
+}
+.dhTicketForm button:hover {
+  background: #3b3b36;
 }
