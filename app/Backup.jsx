@@ -78,9 +78,12 @@ export default function Backup({member,data,replace,download,book,ready}){
     download();
     localStorage.setItem(key,JSON.stringify(d));
     const cardPrefix="dearher:cards:2027:"+member.id+":";
+    const cardArtPrefix=cardPrefix+"art:";
     for(let i=1;i<=12;i++){
       if(typeof d["card"+i]==="string")localStorage.setItem(cardPrefix+i,d["card"+i]);
       else localStorage.removeItem(cardPrefix+i);
+      if(typeof d["cardArt"+i]==="string")localStorage.setItem(cardArtPrefix+i,d["cardArt"+i]);
+      else localStorage.removeItem(cardArtPrefix+i);
     }
     replace(d);say("Restored. Check your entries.");
   }

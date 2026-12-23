@@ -6,6 +6,10 @@ import founder from "../app/founder.json" with { type: "json" };
 import book from "../app/book.json" with { type: "json" };
 import { edition } from "../app/accounts.mjs";
 import { founderLayout } from "../app/founder-layout.mjs";
+import { CARD_DIMENSIONS, CARD_LAYOUT, CARD_PALETTE } from "../app/cards/card-layout.mjs";
+import cardImages from "../app/cards/images.json" with { type: "json" };
+import cardText from "../app/cards/text.json" with { type: "json" };
+import { valid } from "../app/records.mjs";
 
 test("Founder Edition follows PowerPoint presentation order and page numbering", () => {
   if (existsSync("source.pptx"))
@@ -84,4 +88,17 @@ test("Interactive Founder Edition maps every page accurately to its original lay
     calendar: 12,
     colouring: 4,
   });
+});
+test("Monthly Cards interactive layout aligns with all 12 cards and sync validation", () => {
+  assert.equal(cardImages.length, 24);
+  assert.equal(cardText.length, 24);
+  assert.equal(CARD_DIMENSIONS.w, 994);
+  assert.equal(CARD_DIMENSIONS.h, 1400);
+  assert.ok(CARD_LAYOUT.canvas.left > 5 && CARD_LAYOUT.canvas.width > 75);
+  assert.ok(CARD_LAYOUT.canvas.top > 10 && CARD_LAYOUT.canvas.top + CARD_LAYOUT.canvas.height < CARD_LAYOUT.lines.top);
+  assert.equal(CARD_LAYOUT.lines.count, 3);
+  assert.ok(CARD_LAYOUT.lines.stepCqw > 6 && CARD_LAYOUT.lines.left > 10 && CARD_LAYOUT.lines.width > 70);
+  assert.ok(CARD_PALETTE.length >= 5);
+  assert.equal(valid({ card1: "Begin with courage", cardArt1: "data:image/png;base64,AAAA" }), true);
+  assert.equal(valid({ cardArt1: "javascript:alert(1)" }), false);
 });

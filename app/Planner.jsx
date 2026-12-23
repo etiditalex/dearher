@@ -619,6 +619,7 @@ export default function Planner({
     [pwBusy, setPwBusy] = useState(false);
 
   const cardPrefix = "dearher:cards:2027:" + member.id + ":";
+  const cardArtPrefix = cardPrefix + "art:";
 
   function syncCardsFromStorage() {
     try {
@@ -628,6 +629,11 @@ export default function Planner({
         const note = localStorage.getItem(cardPrefix + i);
         if (note !== null) {
           updates["card" + i] = note;
+          changed = true;
+        }
+        const art = localStorage.getItem(cardArtPrefix + i);
+        if (art !== null) {
+          updates["cardArt" + i] = art;
           changed = true;
         }
       }
@@ -686,13 +692,19 @@ export default function Planner({
   useEffect(() => {
     function pull(e) {
       if (!e.key?.startsWith(cardPrefix)) return;
+      if (e.key.startsWith(cardArtPrefix)) {
+        const n = Number(e.key.slice(cardArtPrefix.length));
+        if (n >= 1 && n <= 12)
+          setData((d) => ({ ...d, ["cardArt" + n]: e.newValue || "" }));
+        return;
+      }
       const n = Number(e.key.slice(cardPrefix.length));
       if (n >= 1 && n <= 12)
         setData((d) => ({ ...d, ["card" + n]: e.newValue || "" }));
     }
     window.addEventListener("storage", pull);
     return () => window.removeEventListener("storage", pull);
-  }, [cardPrefix]);
+  }, [cardPrefix, cardArtPrefix]);
 
   useEffect(() => {
     function load() {
@@ -710,6 +722,8 @@ export default function Planner({
       for (let i = 1; i <= 12; i++) {
         const note = localStorage.getItem(cardPrefix + i);
         if (note !== null) cards["card" + i] = note;
+        const art = localStorage.getItem(cardArtPrefix + i);
+        if (art !== null) cards["cardArt" + i] = art;
       }
       const saved = {
         "1-0": member.name === "Reader" ? "" : member.name,
@@ -737,6 +751,9 @@ export default function Planner({
         const value = data["card" + i];
         if (value !== undefined && localStorage.getItem(cardPrefix + i) !== value)
           localStorage.setItem(cardPrefix + i, value);
+        const art = data["cardArt" + i];
+        if (art !== undefined && localStorage.getItem(cardArtPrefix + i) !== art)
+          localStorage.setItem(cardArtPrefix + i, art);
       }
       report("Saved on this browser");
     } catch {
