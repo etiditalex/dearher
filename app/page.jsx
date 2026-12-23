@@ -2,6 +2,8 @@ import { processReminder } from "./reminder-mail.mjs";
 import GoogleAccess from "./GoogleAccess.jsx";
 import { mailEnabled } from "./mail.mjs";
 import Landing from "./Landing.jsx";
+import Print from "./Print.jsx";
+import { order } from "./order.mjs";
 import "./access.css";
 import { cookies } from "next/headers";
 import { user } from "./storage.mjs";
@@ -17,7 +19,7 @@ export default async function Page({ searchParams }) {
   const member = await user((await cookies()).get("dh_session")?.value);
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const q = await searchParams;
-  if (member) {
+  if (member && !q.print) {
     const accessible = edition(book, member.plan);
     return (
       <Planner
@@ -36,7 +38,7 @@ export default async function Page({ searchParams }) {
       />
     );
   }
-  if (!q.signup && !q.login && !q.reset && !q.error) return <Landing />;
+  if (!q.signup && !q.login && !q.reset && !q.error) return <Landing printEdition={<Print submitOrder={order} />} />;
   const automated = !!q.reset && mailEnabled(),
     recover = automated && !!q.request,
     reset = !!q.reset,

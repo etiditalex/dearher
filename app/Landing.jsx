@@ -34,7 +34,7 @@ function Join() {
     </a>
   );
 }
-export default function Landing() {
+export default function Landing({ printEdition }) {
   return (
     <div className="welcome">
       <div className="wrap">
@@ -61,11 +61,13 @@ export default function Landing() {
                 growth.
               </p>
               <Join />
+              <a className="paperLink" href="#print">Order a physical copy ↓</a>
             </div>
             <div className="still">
               <Photo id={5} />
             </div>
           </div>
+          {printEdition}
           <section id="inside">
             <h2>Inside your planner</h2>
             <div className="features">

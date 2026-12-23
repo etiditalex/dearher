@@ -393,6 +393,7 @@ export default function Planner({
           </a>
         </header>
         <div className="memberbar">
+          <a href="/?print=1#print" style={{alignSelf:"center",paddingBlock:12}}>Order print copy</a>
           <button className="reminderTrigger" onClick={() => remind({})}>
             <Bell aria-hidden="true" /> Reminders
           </button>

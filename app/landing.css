@@ -537,3 +537,25 @@
 .welcome .cardProduct p{margin:16px auto 22px}
 @media(max-width:620px){.welcome .cardProduct{flex-direction:column;text-align:center}.welcome .cardProduct .join{margin:auto}}
 .welcome .cardProduct > a {display:block;flex:none;width:154px;aspect-ratio:298/420}
+
+.welcome .paperLink{display:block;width:fit-content;padding:13px 0;text-decoration:underline;text-underline-offset:5px;font-weight:600}
+.welcome #print{display:grid;grid-template-columns:1.15fr 1fr;gap:5%;align-items:center;background:#f8f2eb;border-radius:26px;padding:clamp(16px,3vw,36px);margin-top:48px;text-align:left;scroll-margin-top:14px}
+#print>div{min-width:0}
+#print strong{font-size:13px;letter-spacing:.14em;color:#79492d}
+#print h2{font-size:clamp(28px,3vw,38px);margin:10px 0 15px}
+.paperPhoto{position:relative;overflow:hidden;aspect-ratio:1.86;border-radius:16px}
+.welcome .paperPhoto img{position:absolute;width:53.77%;height:auto;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-90deg) translateY(8.5%)}
+.welcome .paperPhoto img.closed{transform:translate(-50%,-50%) rotate(-90deg) translateY(6%)}
+.paperTabs{display:flex;justify-content:space-evenly;gap:6px;flex-wrap:wrap}
+.paperTabs button{min-height:46px;font-size:14px;border-bottom:2px solid transparent}
+.paperTabs button[aria-pressed=true]{border-color:#93532e;font-weight:700}
+#print summary{background:var(--ink);color:white;border-radius:30px;text-align:center;margin:20px 0 8px;text-decoration:none;padding:12px;font-weight:600}
+#print details[open] summary{background:transparent;color:inherit;text-decoration:underline}
+#print details[open] summary:after{content:"  −"}
+#print fieldset,#print label{display:grid;gap:5px;min-width:0;font-size:15px;padding:0;margin:0;border:none}
+#print fieldset{gap:12px}
+#print fieldset div{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:12px}
+#print input{font-size:16px;background:white;border:1px solid #cbb8aa;border-radius:9px;padding:10px;width:100%;min-height:45px}
+#print [role=alert]{color:#8a2333}
+#print small{font-size:14px}
+@media(max-width:760px){.welcome #print{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:28px}.welcome .paperLink{margin-inline:auto}.paperTabs button{font-size:13px}}
