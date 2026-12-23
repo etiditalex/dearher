@@ -25,6 +25,12 @@ export default async function Cards({ searchParams }) {
       month={month}
       premium={premium}
       reader={member.id}
+      member={{
+        id: member.id,
+        name: member.name,
+        plan: member.plan,
+        expires: member.expires,
+      }}
       title={text[index][2]}
       images={unlocked ? images.slice(index, index + 2) : []}
       copy={unlocked ? text.slice(index, index + 2) : []}

@@ -1,32 +1,8 @@
-.monthly {
-  min-height: 100dvh;
-  background: #fcfaf6;
-  color: #21483d;
+.monthlyDeck {
   text-align: center;
+  color: #21483d;
 }
-.mcTop {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 5%;
-  border-bottom: 1px solid #e4ddd2;
-}
-.mcTopLinks {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-.mcTop > a:first-child {
-  font-weight: 700;
-  letter-spacing: 0.22em;
-}
-.monthly main {
-  margin: auto;
-  padding: 24px 18px 60px;
-  max-width: 1080px;
-}
-.monthly small {
+.mcHead small {
   font-size: 11px;
   letter-spacing: 0.17em;
   color: #896025;
@@ -37,7 +13,7 @@
   font:
     normal clamp(28px, 3.6vw, 40px) / 1.18 Georgia,
     serif;
-  color: inherit;
+  color: #21483d;
   margin: 6px auto 18px;
   letter-spacing: normal;
 }
@@ -165,7 +141,8 @@
   border-color: #21483d;
   color: white;
 }
-.monthly svg {
+.monthlyDeck svg,
+.mcZoomDialog svg {
   width: 16px;
   height: 16px;
 }
@@ -177,7 +154,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px 14px;
-  margin: 0 auto 12px;
+  margin: 0 auto 16px;
 }
 .mcSketchGroup {
   display: flex;
@@ -228,12 +205,6 @@
 .mcChip:disabled {
   opacity: 0.42;
   cursor: default;
-}
-
-.mcHint {
-  font-size: 13px;
-  color: #556b61;
-  margin: 0 auto 14px;
 }
 
 /* Interactive Card Spread & Direct Overlays */
@@ -341,53 +312,11 @@
   outline: none;
 }
 
-.mcStatus {
-  font-size: 13px;
-  color: #635e55;
-  margin: 16px auto 8px;
-}
-.mcGuestPrompt {
-  margin: 18px auto 8px;
-}
-.mcGuestPrompt p {
-  font-size: 14px;
-  color: #635e55;
-  margin: 0 0 10px;
-}
 .mcLink {
   display: inline-block;
   border-radius: 99px;
   padding: 12px 26px;
   font-weight: 600;
-}
-
-.mcTextDetails {
-  text-align: left;
-  max-width: 680px;
-  margin: 16px auto 0;
-  background: #f5efe6;
-  border-radius: 16px;
-  padding: 6px 18px;
-}
-.mcTextDetails summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
-  color: #21483d;
-  padding: 10px 0;
-}
-.mcTextBody {
-  padding: 0 0 14px;
-  font-size: 15px;
-  line-height: 1.6;
-  color: #362e29;
-}
-.mcTextCopy {
-  margin: 0 0 10px;
-}
-.mcTextPrompt {
-  margin: 0;
-  color: #21483d;
 }
 
 /* Locked state */
@@ -410,6 +339,7 @@
   font:
     normal clamp(26px, 3.5vw, 34px) / 1.2 Georgia,
     serif;
+  color: #21483d;
   margin: 0;
 }
 .mcLocked p {
@@ -433,7 +363,7 @@
   border: none;
   border-radius: 20px;
   background: #fcfaf6;
-  color: inherit;
+  color: #21483d;
   overflow: auto;
 }
 .mcZoomDialog::backdrop {
@@ -467,9 +397,6 @@
 }
 
 @media (max-width: 520px) {
-  .monthly main {
-    padding: 18px 12px 44px;
-  }
   .mcCardSlot {
     padding: 10px;
     border-radius: 16px;
@@ -488,18 +415,13 @@
 }
 
 @media print {
-  .mcTop,
   .mcMonthBar,
   .mcTierNote,
   .mcEditionBar,
   .mcSketchTools,
-  .mcHint,
-  .mcSlotHead,
-  .mcStatus,
-  .mcTextDetails {
+  .mcSlotHead {
     display: none !important;
   }
-  .monthly,
   .mcCardSlot {
     background: white !important;
     padding: 0 !important;

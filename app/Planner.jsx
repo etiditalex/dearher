@@ -596,8 +596,6 @@ export default function Planner({
   const menuButton = useRef(null);
   const reminderDialog = useRef(null);
   const [reminderDate, remind] = useState(null);
-  const cardsDialog = useRef(null);
-  const [cardUrl, showCard] = useState("");
   const drawer = useRef(null);
   const key = "dearher.2027." + member.id;
   const [plans, viewPlan] = useState(showPlans);
@@ -620,34 +618,6 @@ export default function Planner({
 
   const cardPrefix = "dearher:cards:2027:" + member.id + ":";
   const cardArtPrefix = cardPrefix + "art:";
-
-  function syncCardsFromStorage() {
-    try {
-      const updates = {};
-      let changed = false;
-      for (let i = 1; i <= 12; i++) {
-        const note = localStorage.getItem(cardPrefix + i);
-        if (note !== null) {
-          updates["card" + i] = note;
-          changed = true;
-        }
-        const art = localStorage.getItem(cardArtPrefix + i);
-        if (art !== null) {
-          updates["cardArt" + i] = art;
-          changed = true;
-        }
-      }
-      if (changed) setData((old) => ({ ...old, ...updates }));
-    } catch {}
-  }
-
-  function openCards(e) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    toggle(false);
-    showCard(e.currentTarget.href);
-    cardsDialog.current.showModal();
-  }
 
   useEffect(() => {
     if (!open) return;
@@ -993,7 +963,11 @@ export default function Planner({
               <span className="navLabel">{group}</span>
               {items.map(([label, n, Icon, isActive]) =>
                 n === null ? (
-                  <a key="monthly-cards" href={cardHref} onClick={openCards}>
+                  <a
+                    key="monthly-cards"
+                    href={cardHref}
+                    onClick={() => toggle(false)}
+                  >
                     <Icon aria-hidden="true" /> {label}
                   </a>
                 ) : (
@@ -1044,23 +1018,6 @@ export default function Planner({
           selectedDate={reminderDate}
           dialog={reminderDialog}
         />
-      </dialog>
-      <dialog
-        className="plannerDeck"
-        aria-label="Monthly Cards"
-        ref={cardsDialog}
-        onClose={() => {
-          showCard("");
-          syncCardsFromStorage();
-        }}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) cardsDialog.current.close();
-        }}
-      >
-        <button onClick={() => cardsDialog.current.close()}>
-          <ChevronLeft /> Back to planner
-        </button>
-        {cardUrl && <iframe title="2027 Monthly Cards" src={cardUrl} />}
       </dialog>
       <main inert={open}>
         <header>
@@ -1138,7 +1095,7 @@ export default function Planner({
         </div>
         {founder && !plans && (
           <div className="editionBar">
-            <a className="plannerCards" href={cardHref} onClick={openCards}>
+            <a className="plannerCards" href={cardHref}>
               <GalleryVerticalEnd aria-hidden="true" /> Monthly Cards
             </a>
             <div className="modeSwitch" role="group" aria-label="View mode">

@@ -79,7 +79,6 @@ async function call(
     if (expected === "Plan my week") {
       assert.match(html, /<nav>.*?Monthly Cards.*?<\/nav>/s);
       assert.match(html, /class="plannerCards" href="\/cards\?month=1"/);
-      assert.ok(html.includes("Back to planner"));
     }
     if (expected === "Create free account")
       assert.equal(html.includes("Plan my week"), false);
@@ -89,9 +88,12 @@ async function call(
     if (status === 307) {
       assert.equal(res.getHeader("location"), "/?signup=1&cards=1");
       assert.ok(!html.includes("New beginnings") && !html.includes("data:image/webp"));
-    } else if (path === "/cards")
+    } else if (path === "/cards") {
       assert.ok(html.includes(images[0]) && html.includes(images[1]));
-    else
+      assert.match(html, /<nav>.*?Home.*?Monthly Cards.*?<\/nav>/s);
+      assert.ok(html.includes("Back to planner"));
+      assert.ok(!html.includes("Read card as text"));
+    } else
       assert.ok(
         !images.slice(2).some((src) => html.includes(src)) &&
           !html.includes("How will I show myself love?"),

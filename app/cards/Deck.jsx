@@ -2,17 +2,30 @@
 import { useRef, useState, useEffect } from "react";
 import {
   BookOpen,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Columns2,
   Eraser,
+  Flower2,
+  GalleryVerticalEnd,
+  Heart,
+  House,
+  Images,
+  Leaf,
   LockKeyhole,
+  Mail,
   Maximize2,
+  Menu,
+  Notebook,
   Palette,
+  PenLine,
   Printer,
+  Star,
   Undo2,
   X,
 } from "lucide-react";
+import { months as monthPages } from "../planner.mjs";
 import {
   CARD_BRUSHES,
   CARD_LAYOUT,
@@ -135,19 +148,32 @@ function InteractiveCardBack({
   );
 }
 
-export default function Deck({ month, premium, reader, title, images, copy }) {
-  const [embedded, setEmbedded] = useState(false);
+export default function Deck({
+  month,
+  premium,
+  reader,
+  member,
+  title,
+  images,
+  copy,
+}) {
+  const [openMenu, toggle] = useState(false);
   const [noted, setNoted] = useState({});
   const [view, setView] = useState("spread");
   const [zoomSide, setZoomSide] = useState(1);
   const [note, write] = useState("");
   const [art, setArt] = useState("");
-  const [status, report] = useState("");
+  const [status, report] = useState("Saved on this browser");
   const [color, pick] = useState(CARD_PALETTE[0][0]);
   const [brush, setBrush] = useState(CARD_BRUSHES[1][0]);
   const [erasing, setErasing] = useState(false);
   const [history, setHistory] = useState([]);
+  const [profileName, setProfileName] = useState(
+    member?.name && member.name !== "Reader" ? member.name : "",
+  );
   const dialog = useRef(null);
+  const drawer = useRef(null);
+  const menuButton = useRef(null);
 
   const prefix = "dearher:cards:2027:" + reader + ":";
   const artPrefix = prefix + "art:";
@@ -155,15 +181,56 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
   const artKey = artPrefix + month;
   const open = images.length > 0;
   const promptText = copy[1]?.[1] || "Monthly reflection";
+  const pending = member?.plan === "pending";
+  const m = premium ? month - 1 : 0;
+  const start = monthPages[m];
+  const plannerUrl = (n, j = m) => "/#" + n + "/" + j;
+  const firstName = profileName?.trim().split(/\s+/)[0];
 
   useEffect(() => {
-    setEmbedded(window.self !== window.top);
-  }, []);
+    if (!openMenu) return;
+    const desktop = matchMedia("(min-width: 1051px)");
+    const closeOnResize = () => {
+      if (desktop.matches) toggle(false);
+    };
+    desktop.addEventListener("change", closeOnResize);
+    drawer.current?.querySelector("button")?.focus();
+    return () => {
+      desktop.removeEventListener("change", closeOnResize);
+      menuButton.current?.focus({ preventScroll: true });
+    };
+  }, [openMenu]);
+
+  useEffect(() => {
+    if (!member?.expires) return;
+    const expire = () => {
+      if (Date.now() >= member.expires) {
+        try {
+          localStorage.removeItem("dh.offline");
+        } catch {}
+        location.replace("/?login=1");
+      }
+    };
+    const timer = setInterval(expire, 30000);
+    const channel =
+      typeof BroadcastChannel === "function"
+        ? new BroadcastChannel("dearher")
+        : null;
+    if (channel) channel.onmessage = () => location.reload();
+    return () => {
+      clearInterval(timer);
+      channel?.close();
+    };
+  }, [member?.expires]);
 
   useEffect(() => {
     setHistory([]);
     if (!reader) return;
     try {
+      const savedPlanner = JSON.parse(
+        localStorage.getItem("dearher.2027." + reader) || "{}",
+      );
+      if (savedPlanner["1-0"]?.trim()) setProfileName(savedPlanner["1-0"]);
       const found = {};
       for (let i = 1; i <= 12; i++) {
         if (
@@ -177,7 +244,7 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
       if (open) {
         write(localStorage.getItem(key) || "");
         setArt(localStorage.getItem(artKey) || "");
-        report("Saved here. Open your planner to sync if enabled.");
+        report("Saved on this browser");
       }
     } catch {
       if (open) {
@@ -222,7 +289,7 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
     setNoted((old) => ({ ...old, [month]: Boolean(value.trim() || art) }));
     try {
       localStorage.setItem(key, value);
-      report("Saved here. Open your planner to sync if enabled.");
+      report("Saved on this browser");
     } catch {
       report("Not saved. Copy your words before leaving.");
     }
@@ -234,7 +301,7 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
     try {
       if (nextArt) localStorage.setItem(artKey, nextArt);
       else localStorage.removeItem(artKey);
-      report("Saved here. Open your planner to sync if enabled.");
+      report("Saved on this browser");
     } catch {
       report("Storage full. Colouring could not be saved.");
     }
@@ -262,6 +329,44 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
     setZoomSide(sideIndex);
     dialog.current?.showModal();
   }
+
+  const navGroups = [
+    [
+      "Start",
+      [
+        ["Home", plannerUrl(0), House, false, false],
+        ["My vision", plannerUrl(4), Images, false, false],
+        ["Year at a glance", plannerUrl(5), CalendarDays, false, false],
+        ["Life areas", plannerUrl(6), Leaf, false, !premium],
+      ],
+    ],
+    [
+      "Monthly rhythm",
+      [
+        ["Monthly planner", plannerUrl(start), BookOpen, false, false],
+        ["Reflections", plannerUrl(start + 3), PenLine, false, false],
+        ["Monthly Cards", "/cards?month=" + month, GalleryVerticalEnd, true, false],
+        ["Colouring pages", plannerUrl(24), Palette, false, !premium],
+      ],
+    ],
+    [
+      "Journal & closing",
+      [
+        ["Letters", plannerUrl(3), Mail, false, false],
+        ["Notes & dreams", plannerUrl(66), Notebook, false, !premium],
+        ["Year in review", plannerUrl(64), Star, false, !premium],
+        ["Founder’s letter", plannerUrl(68), Heart, false, false],
+      ],
+    ],
+  ];
+
+  const dockItems = [
+    ["Home", plannerUrl(0), House, false],
+    ["Vision", plannerUrl(4), Images, false],
+    ["Planner", plannerUrl(start), BookOpen, false],
+    ["Cards", "/cards?month=" + month, GalleryVerticalEnd, true],
+    ["Letters", plannerUrl(3), Mail, false],
+  ];
 
   const showFront = view === "spread" || view === "front";
   const showBack = view === "spread" || view === "back";
@@ -328,289 +433,388 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
   );
 
   return (
-    <div className="monthly">
-      {!embedded && (
-        <div className="mcTop">
-          <a href="/">DEAR HER</a>
-          <div className="mcTopLinks">
-            {reader && !premium && <a href="/?plans=1">Membership</a>}
-            <a href={reader ? "/" : "/?login=1&cards=1"}>
-              {reader ? "Open planner ↗" : "Sign in ↗"}
+    <div
+      className="shell"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") toggle(false);
+      }}
+    >
+      {openMenu && (
+        <button
+          className="shade"
+          aria-label="Close menu"
+          onClick={() => toggle(false)}
+        />
+      )}
+      <aside ref={drawer} id="planner-menu" className={openMenu ? "open" : ""}>
+        <a className="brand" href={plannerUrl(0)}>
+          Dear Her
+        </a>
+        <small>THE BECOMING</small>
+        <button
+          className="mobile close"
+          onClick={() => toggle(false)}
+          aria-label="Close"
+        >
+          <X />
+        </button>
+        <nav>
+          {navGroups.map(([group, items]) => (
+            <div className="navGroup" key={group}>
+              <span className="navLabel">{group}</span>
+              {items.map(([label, href, Icon, isActive, isPro]) => (
+                <a
+                  key={label}
+                  className={isActive ? "active" : ""}
+                  href={href}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => toggle(false)}
+                >
+                  <Icon aria-hidden="true" />
+                  {label}
+                  {isPro && <small>PRO</small>}
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <a href={plannerUrl(2)} className="motto" onClick={() => toggle(false)}>
+          <Flower2 />
+          Purpose, grace
+          <br />
+          and growth.
+        </a>
+      </aside>
+
+      <main inert={openMenu}>
+        <header>
+          <button
+            className="mobile"
+            onClick={() => toggle(true)}
+            ref={menuButton}
+            aria-expanded={openMenu}
+            aria-controls="planner-menu"
+            aria-label="Menu"
+          >
+            <Menu />
+          </button>
+          <a className="brand mobile" href={plannerUrl(0)}>
+            Dear Her
+          </a>
+          <small>2027　 /　 MONTHLY CARDS</small>
+          <div className="headerRight">
+            <a className="planPill" href="/?plans=1">
+              {premium
+                ? "Premium"
+                : pending
+                  ? "Request pending"
+                  : "Free · Upgrade ↗"}
+            </a>
+            <a
+              className="profile"
+              aria-label="My planner profile"
+              href={plannerUrl(1)}
+            >
+              <span>{firstName || "My planner"}</span>{" "}
+              <b>{firstName?.[0]?.toUpperCase() || "♡"}</b>
             </a>
           </div>
-        </div>
-      )}
-      <main>
-        <div className="mcHead">
-          <small>
-            2027 &nbsp;/&nbsp; MONTHLY CARDS &nbsp;/&nbsp;{" "}
-            {String(month).padStart(2, "0")} OF 12
-          </small>
-          <h1>
-            {months[month - 1]} · {title}
-          </h1>
-        </div>
+        </header>
 
-        <nav className="mcMonthBar" aria-label="Choose a month">
-          <a
-            className={"mcStep" + (month <= 1 ? " isDisabled" : "")}
-            href={"/cards?month=" + Math.max(1, month - 1)}
-            aria-label="Previous month"
-            aria-disabled={month <= 1 || undefined}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </a>
-          <div className="mcMonths">
-            {months.map((name, i) => (
-              <a
-                key={name}
-                href={"/cards?month=" + (i + 1)}
-                className={
-                  (noted[i + 1] ? "mcNoted " : "") +
-                  (!premium && i ? "mcPro" : "")
-                }
-                aria-label={name + (!premium && i ? " Premium" : "")}
-                aria-current={month === i + 1 ? "page" : undefined}
-              >
-                {name.slice(0, 3)}
-              </a>
-            ))}
+        <div className="memberbar">
+          <div className="barGroup">
+            <a className="barLink" href="/">
+              ← Back to planner
+            </a>
+            <a className="barLink" href="/?print=1#print">
+              Order print copy
+            </a>
           </div>
-          <a
-            className={"mcStep" + (month >= 12 ? " isDisabled" : "")}
-            href={"/cards?month=" + Math.min(12, month + 1)}
-            aria-label="Next month"
-            aria-disabled={month >= 12 || undefined}
+          <form
+            action="/account"
+            method="post"
+            onSubmit={() => {
+              try {
+                localStorage.removeItem("dh.offline");
+              } catch {}
+              if (typeof BroadcastChannel === "function")
+                new BroadcastChannel("dearher").postMessage("logout");
+            }}
           >
-            <ChevronRight aria-hidden="true" />
-          </a>
-        </nav>
+            <input type="hidden" name="mode" value="logout" />
+            <button className="signoutBtn">Sign out</button>
+          </form>
+        </div>
 
-        {!premium && (
-          <p className="mcTierNote">
-            January is free. February to December are Premium.
-          </p>
-        )}
+        <article className="monthlyDeck">
+          <div className="mcHead">
+            <small>
+              2027 &nbsp;/&nbsp; MONTHLY CARDS &nbsp;/&nbsp;{" "}
+              {String(month).padStart(2, "0")} OF 12
+            </small>
+            <h1>
+              {months[month - 1]} · {title}
+            </h1>
+          </div>
 
-        {open ? (
-          <>
-            <div className="mcEditionBar">
-              <div
-                className="mcModeSwitch"
-                role="group"
-                aria-label="Card layout"
-              >
-                <button
-                  type="button"
-                  aria-pressed={view === "spread"}
-                  onClick={() => setView("spread")}
-                >
-                  <Columns2 aria-hidden="true" /> Spread
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={view === "front"}
-                  onClick={() => setView("front")}
-                >
-                  <BookOpen aria-hidden="true" /> Front
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={view === "back"}
-                  onClick={() => setView("back")}
-                >
-                  <Palette aria-hidden="true" /> Back · Colour &amp; Write
-                </button>
-              </div>
-              <div className="mcActionGroup">
-                <button
-                  type="button"
-                  className="mcActionBtn"
-                  onClick={() => openZoom(view === "front" ? 0 : 1)}
-                >
-                  <Maximize2 aria-hidden="true" /> Enlarge
-                </button>
-                <button
-                  type="button"
-                  className="mcActionBtn"
-                  onClick={() => window.print()}
-                >
-                  <Printer aria-hidden="true" /> Print
-                </button>
-              </div>
-            </div>
-
-            {showBack && colourToolbar}
-
-            <p className="mcHint">
-              {showBack
-                ? "Colour the illustration and click any ruled line below it to write directly on your card."
-                : "Read your monthly affirmation, or switch to Spread / Back to colour and reflect."}
-            </p>
-
-            <div className={"mcSpread" + (view === "spread" ? " isSpread" : " isSingle")}>
-              {showFront && (
-                <figure className="mcCardSlot">
-                  <figcaption className="mcSlotHead">
-                    <span>Front · Affirmation</span>
-                    <button
-                      type="button"
-                      className="mcMiniAction"
-                      onClick={() =>
-                        view === "front" ? setView("back") : openZoom(0)
-                      }
-                    >
-                      {view === "front" ? "Flip to back →" : "Enlarge"}
-                    </button>
-                  </figcaption>
-                  <div className="mcStage mcFrontStage">
-                    <img
-                      src={images[0]}
-                      alt={copy[0].join(" ")}
-                      draggable={false}
-                    />
-                  </div>
-                </figure>
-              )}
-
-              {showBack && (
-                <figure className="mcCardSlot">
-                  <figcaption className="mcSlotHead">
-                    <span>Back · A Moment For Me</span>
-                    <button
-                      type="button"
-                      className="mcMiniAction"
-                      onClick={() =>
-                        view === "back" ? setView("front") : openZoom(1)
-                      }
-                    >
-                      {view === "back" ? "← Show front" : "Enlarge"}
-                    </button>
-                  </figcaption>
-                  <InteractiveCardBack
-                    src={images[1]}
-                    alt={copy[1].join(" ")}
-                    prompt={promptText}
-                    note={note}
-                    onNote={saveNote}
-                    art={art}
-                    onCommitArt={persistArt}
-                    onStartStroke={pushHistory}
-                    color={color}
-                    brush={brush}
-                    erasing={erasing}
-                    reader={reader}
-                    inputId="reflection"
-                  />
-                </figure>
-              )}
-            </div>
-
-            {reader ? (
-              <div className="mcStatus" role="status">
-                {status}
-              </div>
-            ) : (
-              <div className="mcGuestPrompt">
-                <p>Keep a monthly reflection and artwork alongside each card.</p>
-                <a className="mcLink" target="_top" href="/?signup=1&cards=1">
-                  Sign up free
-                </a>
-              </div>
-            )}
-
-            <details className="mcTextDetails">
-              <summary>Read card as text</summary>
-              <div className="mcTextBody">
-                <p className="mcTextCopy">{copy[0].slice(3).join(" ")}</p>
-                <p className="mcTextPrompt">
-                  <strong>Prompt:</strong> {promptText}
-                </p>
-              </div>
-            </details>
-
-            <dialog
-              ref={dialog}
-              className="mcZoomDialog"
-              aria-label="Enlarged monthly card"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) dialog.current.close();
-              }}
+          <nav className="mcMonthBar" aria-label="Choose a month">
+            <a
+              className={"mcStep" + (month <= 1 ? " isDisabled" : "")}
+              href={"/cards?month=" + Math.max(1, month - 1)}
+              aria-label="Previous month"
+              aria-disabled={month <= 1 || undefined}
             >
-              <div className="mcZoomBar">
-                <div className="mcModeSwitch" role="group" aria-label="Enlarged card side">
+              <ChevronLeft aria-hidden="true" />
+            </a>
+            <div className="mcMonths">
+              {months.map((name, i) => (
+                <a
+                  key={name}
+                  href={"/cards?month=" + (i + 1)}
+                  className={
+                    (noted[i + 1] ? "mcNoted " : "") +
+                    (!premium && i ? "mcPro" : "")
+                  }
+                  aria-label={name + (!premium && i ? " Premium" : "")}
+                  aria-current={month === i + 1 ? "page" : undefined}
+                >
+                  {name.slice(0, 3)}
+                </a>
+              ))}
+            </div>
+            <a
+              className={"mcStep" + (month >= 12 ? " isDisabled" : "")}
+              href={"/cards?month=" + Math.min(12, month + 1)}
+              aria-label="Next month"
+              aria-disabled={month >= 12 || undefined}
+            >
+              <ChevronRight aria-hidden="true" />
+            </a>
+          </nav>
+
+          {!premium && (
+            <p className="mcTierNote">
+              January is free. February to December are Premium.
+            </p>
+          )}
+
+          {open ? (
+            <>
+              <div className="mcEditionBar">
+                <div
+                  className="mcModeSwitch"
+                  role="group"
+                  aria-label="Card layout"
+                >
                   <button
                     type="button"
-                    aria-pressed={zoomSide === 0}
-                    onClick={() => setZoomSide(0)}
+                    aria-pressed={view === "spread"}
+                    onClick={() => setView("spread")}
                   >
-                    Front
+                    <Columns2 aria-hidden="true" /> Spread
                   </button>
                   <button
                     type="button"
-                    aria-pressed={zoomSide === 1}
-                    onClick={() => setZoomSide(1)}
+                    aria-pressed={view === "front"}
+                    onClick={() => setView("front")}
                   >
-                    Back · Interactive
+                    <BookOpen aria-hidden="true" /> Front
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={view === "back"}
+                    onClick={() => setView("back")}
+                  >
+                    <Palette aria-hidden="true" /> Back · Colour &amp; Write
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className="mcActionBtn"
-                  onClick={() => dialog.current.close()}
-                >
-                  <X aria-hidden="true" /> Close
-                </button>
+                <div className="mcActionGroup">
+                  <button
+                    type="button"
+                    className="mcActionBtn"
+                    onClick={() => openZoom(view === "front" ? 0 : 1)}
+                  >
+                    <Maximize2 aria-hidden="true" /> Enlarge
+                  </button>
+                  <button
+                    type="button"
+                    className="mcActionBtn"
+                    onClick={() => window.print()}
+                  >
+                    <Printer aria-hidden="true" /> Print
+                  </button>
+                </div>
               </div>
-              {zoomSide === 1 && colourToolbar}
-              <div className="mcZoomStageWrap">
-                {zoomSide === 0 ? (
-                  <div className="mcStage mcFrontStage">
-                    <img
-                      src={images[0]}
-                      alt={copy[0].join(" ")}
-                      draggable={false}
+
+              {showBack && colourToolbar}
+
+              <div
+                className={
+                  "mcSpread" + (view === "spread" ? " isSpread" : " isSingle")
+                }
+              >
+                {showFront && (
+                  <figure className="mcCardSlot">
+                    <figcaption className="mcSlotHead">
+                      <span>Front</span>
+                      <button
+                        type="button"
+                        className="mcMiniAction"
+                        onClick={() =>
+                          view === "front" ? setView("back") : openZoom(0)
+                        }
+                      >
+                        {view === "front" ? "Flip to back →" : "Enlarge"}
+                      </button>
+                    </figcaption>
+                    <div className="mcStage mcFrontStage">
+                      <img
+                        src={images[0]}
+                        alt={copy[0].join(" ")}
+                        draggable={false}
+                      />
+                    </div>
+                  </figure>
+                )}
+
+                {showBack && (
+                  <figure className="mcCardSlot">
+                    <figcaption className="mcSlotHead">
+                      <span>Back · Interactive</span>
+                      <button
+                        type="button"
+                        className="mcMiniAction"
+                        onClick={() =>
+                          view === "back" ? setView("front") : openZoom(1)
+                        }
+                      >
+                        {view === "back" ? "← Show front" : "Enlarge"}
+                      </button>
+                    </figcaption>
+                    <InteractiveCardBack
+                      src={images[1]}
+                      alt={copy[1].join(" ")}
+                      prompt={promptText}
+                      note={note}
+                      onNote={saveNote}
+                      art={art}
+                      onCommitArt={persistArt}
+                      onStartStroke={pushHistory}
+                      color={color}
+                      brush={brush}
+                      erasing={erasing}
+                      reader={reader}
+                      inputId="reflection"
                     />
-                  </div>
-                ) : (
-                  <InteractiveCardBack
-                    src={images[1]}
-                    alt={copy[1].join(" ")}
-                    prompt={promptText}
-                    note={note}
-                    onNote={saveNote}
-                    art={art}
-                    onCommitArt={persistArt}
-                    onStartStroke={pushHistory}
-                    color={color}
-                    brush={brush}
-                    erasing={erasing}
-                    reader={reader}
-                  />
+                  </figure>
                 )}
               </div>
-            </dialog>
-          </>
-        ) : (
-          <div className="mcLockedWrap">
-            <div className="mcMat mcLocked">
-              <LockKeyhole />
-              <h2>{title}</h2>
-              <p>Premium includes all twelve cards.</p>
-              <a
-                className="mcLink"
-                target="_top"
-                href={reader ? "/?plans=1" : "/?signup=1&cards=1"}
+
+              <dialog
+                ref={dialog}
+                className="mcZoomDialog"
+                aria-label="Enlarged monthly card"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) dialog.current.close();
+                }}
               >
-                {reader ? "View Premium" : "Sign up free"}
-              </a>
-              <a className="mcReturnLink" href="/cards">
-                Return to January
-              </a>
+                <div className="mcZoomBar">
+                  <div
+                    className="mcModeSwitch"
+                    role="group"
+                    aria-label="Enlarged card side"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={zoomSide === 0}
+                      onClick={() => setZoomSide(0)}
+                    >
+                      Front
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={zoomSide === 1}
+                      onClick={() => setZoomSide(1)}
+                    >
+                      Back · Interactive
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="mcActionBtn"
+                    onClick={() => dialog.current.close()}
+                  >
+                    <X aria-hidden="true" /> Close
+                  </button>
+                </div>
+                {zoomSide === 1 && colourToolbar}
+                <div className="mcZoomStageWrap">
+                  {zoomSide === 0 ? (
+                    <div className="mcStage mcFrontStage">
+                      <img
+                        src={images[0]}
+                        alt={copy[0].join(" ")}
+                        draggable={false}
+                      />
+                    </div>
+                  ) : (
+                    <InteractiveCardBack
+                      src={images[1]}
+                      alt={copy[1].join(" ")}
+                      prompt={promptText}
+                      note={note}
+                      onNote={saveNote}
+                      art={art}
+                      onCommitArt={persistArt}
+                      onStartStroke={pushHistory}
+                      color={color}
+                      brush={brush}
+                      erasing={erasing}
+                      reader={reader}
+                    />
+                  )}
+                </div>
+              </dialog>
+            </>
+          ) : (
+            <div className="mcLockedWrap">
+              <div className="mcMat mcLocked">
+                <LockKeyhole />
+                <h2>{title}</h2>
+                <p>Premium includes all twelve cards.</p>
+                <a className="mcLink" href="/?plans=1">
+                  View Premium
+                </a>
+                <a className="mcReturnLink" href="/cards">
+                  Return to January
+                </a>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </article>
+
+        <footer>
+          <span role="status">{status}</span>
+          <a href="/?help=1#help">Help &amp; policies</a>
+          <button type="button" onClick={() => window.print()}>
+            <Printer /> Print card
+          </button>
+        </footer>
       </main>
+
+      <div className="dock" inert={openMenu}>
+        {dockItems.map(([label, href, Icon, isActive]) => (
+          <a
+            key={label}
+            className={isActive ? "active" : ""}
+            href={href}
+            aria-current={isActive ? "page" : undefined}
+          >
+            <Icon />
+            {label}
+          </a>
+        ))}
+      </div>
     </div>
   );
 }
