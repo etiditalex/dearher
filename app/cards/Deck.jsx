@@ -18,18 +18,22 @@ export default function Deck({ month, premium, reader, title, images, copy }) {
     if (!reader || !open) return;
     try {
       write(localStorage.getItem(key) || "");
-      report("Saved in this browser only");
+      report("Saved here. Open your planner to sync if enabled.");
     } catch {
       report("Browser storage unavailable. Copy your words before leaving.");
     }
   }, [reader, key, open]);
+  useEffect(()=>{
+    const refresh=e=>{if(e.key===key)write(e.newValue||"")};
+    window.addEventListener("storage",refresh);
+    return ()=>window.removeEventListener("storage",refresh);
+  },[key]);
   function save(e) {
     const value = e.target.value;
     write(value);
     try {
-      if (value) localStorage.setItem(key, value);
-      else localStorage.removeItem(key);
-      report("Saved in this browser only");
+      localStorage.setItem(key,value);
+      report("Saved here. Open your planner to sync if enabled.");
     } catch {
       report("Not saved. Copy your words before leaving.");
     }
