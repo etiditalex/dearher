@@ -20,8 +20,16 @@ function component(file, edit) {
 }
 async function run() {
   global.ReminderPreview = component("Reminders.jsx",s=>s);
+  global.BackupPreview=component("Backup.jsx",s=>s.replace('import {sync} from "./actions.mjs";',""));
+  global.ReaderPreview=component("Reader.jsx",s=>s);
+  global.HabitPreview=component("Wellbeing.jsx",s=>s);
+  const Help=component("Help.jsx",s=>s.replace('import {help} from "./actions.mjs";',""));
+  const Print=component("Print.jsx",s=>s.replace(/import (\w+) from ".\/print\d.jpeg";/g,"const $1={src:'/placeholder'};"));
   const Planner = component("Planner.jsx", (s) =>
     s
+      .replace('import Backup from "./Backup.jsx";','const Backup=global.BackupPreview;')
+      .replace('import Wellbeing from "./Wellbeing.jsx";','const Wellbeing=global.HabitPreview;')
+      .replace('import Reader from "./Reader.jsx";','const Reader=global.ReaderPreview;')
       .replace('import Reminders from "./Reminders.jsx";', "const Reminders = global.ReminderPreview;")
       .replace("const [reading, read] = useState(false)", "const [reading, read] = useState(global.readEdition)")
       .replace("useState([0, 0])", "useState(route(global.previewHash))")
@@ -50,7 +58,7 @@ async function run() {
     assert.equal(props.copy[0][1].split(" ")[0],props.copy[1][0].split(" ")[0])
   }
   delete global.CardReader
-  views.landing = render(React.createElement(Landing))
+  views.landing = render(React.createElement(Landing,{help:React.createElement(Help),printEdition:React.createElement(Print)}))
   for (let i = 0; i < 69; i++) {
     global.previewHash = "#" + i + "/0";
     const html = render(
@@ -86,7 +94,7 @@ async function run() {
   const html = `<!doctype html><title>Dear Her viewport checks</title><pre id="out">Testing</pre><iframe style="border:0"></iframe><script>
  const views=${JSON.stringify(views).replaceAll("</script", "<\\/script")};
  const frame=document.querySelector('iframe'),doc=frame.contentDocument;
- doc.open();doc.write('<!doctype html><style>'+${JSON.stringify(fs.readFileSync("app/style.css", "utf8")+fs.readFileSync("app/access.css","utf8")+fs.readFileSync("app/landing.css","utf8")+fs.readFileSync("app/cards/cards.css","utf8"))}+'</style><body>');doc.close();
+ doc.open();doc.write('<!doctype html><style>'+${JSON.stringify(fs.readFileSync("app/style.css", "utf8")+fs.readFileSync("app/enhance.css","utf8")+fs.readFileSync("app/access.css","utf8")+fs.readFileSync("app/landing.css","utf8")+fs.readFileSync("app/cards/cards.css","utf8"))}+'</style><body>');doc.close();
  const errors=[];let count=0;
  for(const [w,h] of [[320,568],[360,800],[375,667],[375,812],[393,852],[412,915],[568,320],[844,390],[915,412],[390,844],[430,932],[667,375],[768,1024],[820,1180],[1024,768],[1051,800],[1280,720],[1440,900],[1920,1080]]){
  frame.width=w;frame.height=h;
