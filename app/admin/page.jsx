@@ -1,4 +1,5 @@
 import Inbox from "./Inbox";
+import GuideTrainer from "./GuideTrainer";
 import { cookies } from "next/headers";
 import { staff, passwordConfigured, googleConfigured } from "./staff.mjs";
 import { overview } from "../storage.mjs";
@@ -71,8 +72,15 @@ export default async function Admin({ searchParams }) {
   return (
     <Dashboard
       actor={actor}
-      initialTab={q.inbox ? "Print & support" : "Overview"}
-      inbox={<Inbox page={page} notice={q.notice} />}
+      initialTab={
+        q.guide
+          ? "Train Guide"
+          : q.inbox
+            ? "Print & support"
+            : "Overview"
+      }
+      inbox={<Inbox page={page} notice={q.inbox ? q.notice : ""} />}
+      trainer={<GuideTrainer notice={q.guide ? q.notice : ""} />}
       members={members.map((m) => ({ ...m }))}
       events={events.map((e) => ({ ...e }))}
       notice={

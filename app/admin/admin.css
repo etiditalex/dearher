@@ -405,3 +405,57 @@
 .dhTicketForm button:hover {
   background: #3b3b36;
 }
+.dhGuideTrainForm {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+.dhGuideTrainForm label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #363630;
+}
+.dhGuideTrainForm input,
+.dhGuideTrainForm textarea,
+.dhGuideTrainForm select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2ded8;
+  background: #faf9f7;
+  color: #222;
+  font: inherit;
+  font-size: 15px;
+}
+.dhGuideTrainForm textarea {
+  resize: vertical;
+  min-height: 96px;
+}
+.dhGuideTrainForm button {
+  justify-self: start;
+  justify-content: center;
+  background: #222;
+  color: white;
+  padding: 0 22px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.dhGuideTrainForm button:hover {
+  background: #3b3b36;
+}
+.dhTrainRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.dhDangerBtn {
+  background: #b62924 !important;
+}
+@media (max-width: 740px) {
+  .dhTrainRow {
+    grid-template-columns: 1fr;
+  }
+}

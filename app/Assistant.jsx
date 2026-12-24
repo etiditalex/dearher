@@ -1,0 +1,452 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Lightbulb,
+  RotateCcw,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { months as monthPages } from "./planner.mjs";
+
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const COLOURING_PAGES = [24, 37, 50, 63];
+
+function quickPromptsForContext({ page = 0, month = 0, onCards = false, locked = false }) {
+  if (locked) {
+    return [
+      "What is included in Premium?",
+      "Take me to January’s free pages",
+      "Where should I start today?",
+    ];
+  }
+  if (onCards) {
+    const name = MONTH_NAMES[month] || "this month";
+    return [
+      "Give me a hint for this card",
+      `How do I colour & write on ${name}’s card?`,
+      `Open ${name}’s monthly planner`,
+    ];
+  }
+  if (page === 0) {
+    return [
+      "Where should I start?",
+      "Help me plan this week",
+      "Take me to my vision board",
+      "What’s inside this planner?",
+    ];
+  }
+  if (page === 68) {
+    return [
+      "Where should I start after reading this?",
+      "Take me to My vision for 2027",
+      "Open January intentions",
+    ];
+  }
+  if (COLOURING_PAGES.includes(page)) {
+    return [
+      "How do I colour on this page?",
+      "Take me back to my monthly planner",
+      "Show me my monthly cards",
+    ];
+  }
+  const mIdx = monthPages.findIndex((start) => page >= start && page < start + 4);
+  if (mIdx >= 0) {
+    const offset = page - monthPages[mIdx];
+    if (offset === 0) {
+      return [
+        "How should I use this calendar?",
+        "Help me pick key dates to mark",
+        "Take me to this month’s intentions",
+      ];
+    }
+    if (offset === 2) {
+      return [
+        "Help me break down this week",
+        "Give me an example weekly action",
+        "Open this month’s reflection",
+      ];
+    }
+  }
+  return [
+    "Give me a hint for this page",
+    "Help me start writing",
+    "What should I do next?",
+  ];
+}
+
+function FormattedReply({ text }) {
+  const lines = String(text || "").split("\n");
+  return (
+    <div className="dhGuideText">
+      {lines.map((line, i) => {
+        if (!line.trim()) return <div key={i} className="dhGuideGap" />;
+        const parts = line.split(/(\*\*[^*]+\*\*)/g);
+        return (
+          <p key={i}>
+            {parts.map((part, j) =>
+              part.startsWith("**") && part.endsWith("**") ? (
+                <strong key={j}>{part.slice(2, -2)}</strong>
+              ) : (
+                <span key={j}>{part}</span>
+              ),
+            )}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function Assistant({ member, context, progress, onNavigate }) {
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const listRef = useRef(null);
+  const inputRef = useRef(null);
+  const storageKey = "dh.guide." + (member?.id || "anon");
+
+  const firstName =
+    member?.name && member.name !== "Reader"
+      ? member.name.trim().split(/\s+/)[0]
+      : "";
+
+  const quickPrompts = quickPromptsForContext({
+    page: context?.page ?? 0,
+    month: context?.month ?? 0,
+    onCards: Boolean(context?.onCards),
+    locked: Boolean(context?.locked),
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+      if (Array.isArray(saved) && saved.length) setMessages(saved.slice(-30));
+    } catch {}
+    if (member?.id) {
+      fetch("/api/assistant", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (cancelled || !Array.isArray(data?.messages)) return;
+          if (data.messages.length > 0) {
+            setMessages(data.messages.slice(-30));
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [storageKey, member?.id]);
+
+  async function resetChat() {
+    setMessages([]);
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch {}
+    fetch("/api/assistant", { method: "DELETE" }).catch(() => {});
+  }
+
+  useEffect(() => {
+    try {
+      if (messages.length) {
+        sessionStorage.setItem(storageKey, JSON.stringify(messages.slice(-24)));
+      } else {
+        sessionStorage.removeItem(storageKey);
+      }
+    } catch {}
+  }, [messages, storageKey]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const t = setTimeout(() => inputRef.current?.focus(), 60);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+  }, [messages, busy, open]);
+
+  async function ask(rawText) {
+    const text = String(rawText ?? input).trim();
+    if (!text || busy) return;
+    const userMsg = { id: Date.now() + "-u", role: "user", content: text };
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    setInput("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text,
+          history: messages.slice(-8).map((m) => ({
+            role: m.role,
+            content: m.content,
+          })),
+          context: {
+            page: context?.page ?? 0,
+            month: context?.month ?? 0,
+            onCards: Boolean(context?.onCards),
+            viewMode: context?.viewMode || "interactive",
+            blankFields: context?.blankFields || [],
+          },
+          progress: progress || {},
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMessages((old) => [
+          ...old,
+          {
+            id: Date.now() + "-e",
+            role: "assistant",
+            content:
+              data.error ||
+              "I couldn’t reach your planning guide right now. Please try again in a moment.",
+            actions: [],
+          },
+        ]);
+      } else {
+        setMessages((old) => [
+          ...old,
+          {
+            id: Date.now() + "-a",
+            role: "assistant",
+            content: data.reply,
+            actions: Array.isArray(data.actions) ? data.actions : [],
+          },
+        ]);
+      }
+    } catch {
+      setMessages((old) => [
+        ...old,
+        {
+          id: Date.now() + "-e",
+          role: "assistant",
+          content:
+            "You seem to be offline right now. Your writing still saves on this browser, and I’ll be ready to help as soon as you reconnect.",
+          actions: [],
+        },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleAction(action) {
+    if (onNavigate) onNavigate(action);
+    else if (action?.href) window.location.assign(action.href);
+    if (window.innerWidth <= 900) setOpen(false);
+  }
+
+  async function copyMessage(msg) {
+    try {
+      await navigator.clipboard.writeText(msg.content.replaceAll("**", ""));
+      setCopiedId(msg.id);
+      setTimeout(() => setCopiedId((cur) => (cur === msg.id ? null : cur)), 1800);
+    } catch {}
+  }
+
+  return (
+    <div className="dhGuideRoot">
+      {open && (
+        <section
+          className="dhGuidePanel"
+          role="dialog"
+          aria-label="Dear Her Planning Guide"
+        >
+          <div className="dhGuideHead">
+            <div className="dhGuideTitle">
+              <span className="dhGuideBadge">
+                <Sparkles aria-hidden="true" />
+              </span>
+              <div>
+                <strong>Dear Her Guide</strong>
+                <small>
+                  {context?.title
+                    ? "Helping with: " + context.title
+                    : "Your 2027 planning companion"}
+                </small>
+              </div>
+            </div>
+            <div className="dhGuideHeadBtns">
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  aria-label="Start a new chat"
+                  title="New chat"
+                  onClick={resetChat}
+                >
+                  <RotateCcw aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Close planning guide"
+                title="Close"
+                onClick={() => setOpen(false)}
+              >
+                <X aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="dhGuideBody" ref={listRef}>
+            {messages.length === 0 ? (
+              <div className="dhGuideWelcome">
+                <p>
+                  {firstName ? `Hi ${firstName} — ` : "Hi there — "}I know every
+                  page of your 2027 planner and all 12 Monthly Cards. Ask me to
+                  take you anywhere, help you plan your week, or give you a
+                  gentle hint whenever a prompt feels hard to start.
+                </p>
+                <div className="dhGuideChips">
+                  {quickPrompts.map((prompt) => (
+                    <button
+                      type="button"
+                      key={prompt}
+                      onClick={() => ask(prompt)}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                {messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={"dhGuideMsg " + (msg.role === "user" ? "isUser" : "isBot")}
+                  >
+                    {msg.role === "assistant" ? (
+                      <>
+                        <FormattedReply text={msg.content} />
+                        {msg.actions?.length > 0 && (
+                          <div className="dhGuideActions">
+                            {msg.actions.map((a, idx) => (
+                              <button
+                                type="button"
+                                key={a.href + idx}
+                                className="dhGuideNavBtn"
+                                onClick={() => handleAction(a)}
+                              >
+                                {a.label}
+                                {!a.label.endsWith("→") && (
+                                  <ArrowRight aria-hidden="true" />
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          className="dhGuideCopy"
+                          onClick={() => copyMessage(msg)}
+                        >
+                          {copiedId === msg.id ? (
+                            <>
+                              <Check aria-hidden="true" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy aria-hidden="true" /> Copy hint
+                            </>
+                          )}
+                        </button>
+                      </>
+                    ) : (
+                      <p>{msg.content}</p>
+                    )}
+                  </div>
+                ))}
+                {busy && (
+                  <div className="dhGuideMsg isBot dhGuideTyping" role="status">
+                    Thinking with you…
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="dhGuideQuickBar">
+            <button
+              type="button"
+              className="dhGuideHintBtn"
+              disabled={busy}
+              onClick={() => ask("Give me a hint for this page")}
+            >
+              <Lightbulb aria-hidden="true" /> Hint for this page
+            </button>
+          </div>
+
+          <form
+            className="dhGuideForm"
+            onSubmit={(e) => {
+              e.preventDefault();
+              ask(input);
+            }}
+          >
+            <input
+              ref={inputRef}
+              type="text"
+              value={input}
+              maxLength={800}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask for a hint, help planning, or a page…"
+              aria-label="Ask Dear Her Guide"
+            />
+            <button
+              type="submit"
+              disabled={busy || !input.trim()}
+              aria-label="Send message"
+            >
+              <Send aria-hidden="true" />
+            </button>
+          </form>
+        </section>
+      )}
+
+      <button
+        type="button"
+        className={"dhGuideFab" + (open ? " isOpen" : "")}
+        aria-expanded={open}
+        aria-label={open ? "Close Dear Her Guide" : "Open Dear Her Guide"}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? <X aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
+        <span>{open ? "Close" : "Guide"}</span>
+      </button>
+    </div>
+  );
+}

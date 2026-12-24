@@ -10,6 +10,7 @@ import {
   Download,
   LogOut,
   Sparkles,
+  BookOpenText,
   ArrowUpRight,
 } from "lucide-react";
 const date = (t) => new Date(t + 10800000).toISOString().slice(0, 10);
@@ -19,6 +20,7 @@ export default function Dashboard({
   actor,
   notice,
   inbox,
+  trainer,
   initialTab = "Overview",
 }) {
   const [tab, go] = useState(initialTab),
@@ -46,7 +48,12 @@ export default function Dashboard({
     setPage(0);
     select(null);
     if (typeof window !== "undefined") {
-      const target = s === "Print & support" ? "/admin?inbox=1" : "/admin";
+      const target =
+        s === "Print & support"
+          ? "/admin?inbox=1"
+          : s === "Train Guide"
+            ? "/admin?guide=1"
+            : "/admin";
       if (location.pathname + location.search !== target)
         history.replaceState(null, "", target);
     }
@@ -103,6 +110,7 @@ export default function Dashboard({
             ["Members", Users],
             ["Requests", ClipboardList],
             ["Print & support", Package],
+            ["Train Guide", BookOpenText],
             ["Activity", History],
           ].map(([s, I]) => (
             <button
@@ -168,6 +176,8 @@ export default function Dashboard({
         <div className={home ? "dhGrid" : ""}>
           {tab === "Print & support" ? (
             inbox
+          ) : tab === "Train Guide" ? (
+            trainer
           ) : tab === "Activity" ? (
             activity
           ) : (

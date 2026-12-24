@@ -36,6 +36,7 @@ import Backup from "./Backup.jsx";
 import Reader from "./Reader.jsx";
 import Wellbeing from "./Wellbeing.jsx";
 import Reminders from "./Reminders.jsx";
+import Assistant from "./Assistant.jsx";
 import mandala from "./mandala.json";
 
 const art = [2, 1, 3, 2];
@@ -1820,6 +1821,64 @@ export default function Planner({
           </a>
         ))}
       </div>
+      <Assistant
+        member={{ ...member, name: data["1-0"] || profileName || member.name }}
+        context={{
+          page: p,
+          month: m,
+          title: plans ? "Membership & account" : p === 0 ? "Home" : title,
+          onCards: false,
+          viewMode: reading ? (textMode ? "reading" : "founder") : "interactive",
+          locked,
+          blankFields:
+            !locked && p !== 0 && p !== 68 && book[p][2] !== "Mon" && fields.length > 0
+              ? fields.filter((_, i) => !data[p + "-" + i]?.trim())
+              : [],
+        }}
+        progress={{
+          filledCount: Object.entries(data).filter(
+            ([k, v]) => typeof v === "string" && v.trim() && !k.startsWith("art") && !k.startsWith("photo") && !k.startsWith("cardArt"),
+          ).length,
+          monthCalendarNotes: calendar(m).filter(({ day: d }) => data[start + "date" + d]?.trim()).length,
+          monthIntentions: book[start + 1].slice(2).filter((_, i) => data[start + 1 + "-" + i]?.trim()).length,
+          monthActions: book[start + 2].slice(2).filter((_, i) => data[start + 2 + "-" + i]?.trim()).length,
+          monthReflection: book[start + 3].slice(2).filter((_, i) => data[start + 3 + "-" + i]?.trim()).length,
+        }}
+        onNavigate={(action) => {
+          if (!action) return;
+          if (action.mode === "reminders") {
+            remind({});
+            return;
+          }
+          if (action.mode === "founder" && founder) {
+            mode(false);
+            read(true);
+            setFocus(false);
+            try { localStorage.setItem("dh.view." + member.id, "founder"); } catch {}
+          } else if (action.mode === "interactive") {
+            mode(false);
+            read(false);
+            setFocus(false);
+            try { localStorage.setItem("dh.view." + member.id, "interactive"); } catch {}
+          } else if (action.mode === "reading") {
+            mode(true);
+            read(true);
+            setFocus(false);
+          }
+          if (action.href === "/?plans=1") {
+            viewPlan(true);
+            return;
+          }
+          if (action.href?.startsWith("/#")) {
+            viewPlan(false);
+            location.hash = action.href.slice(1);
+            return;
+          }
+          if (action.href) {
+            window.location.assign(action.href);
+          }
+        }}
+      />
     </div>
   );
 }

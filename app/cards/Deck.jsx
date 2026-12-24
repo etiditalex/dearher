@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { months as monthPages } from "../planner.mjs";
 import { saveCardEntry } from "../actions.mjs";
+import Assistant from "../Assistant.jsx";
 import {
   CARD_BRUSHES,
   CARD_LAYOUT,
@@ -958,6 +959,27 @@ export default function Deck({
           </a>
         ))}
       </div>
+      {reader && (
+        <Assistant
+          member={{
+            id: reader,
+            name: profileName || member?.name || "Reader",
+            plan: premium ? "premium" : "free",
+          }}
+          context={{
+            page: 0,
+            month: month - 1,
+            title: months[month - 1] + " Monthly Card",
+            onCards: true,
+            viewMode: "founder",
+            locked: !open,
+            blankFields: open && !note.trim() ? [promptText] : [],
+          }}
+          onNavigate={(action) => {
+            if (action?.href) window.location.assign(action.href);
+          }}
+        />
+      )}
     </div>
   );
 }

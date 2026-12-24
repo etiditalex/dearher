@@ -103,12 +103,62 @@
 .dhRead .passage[aria-pressed=true]{background:#ffe49c;color:#362315;border-radius:6px}
 .readActions button[aria-pressed=true]{background:#5c2c42;color:white}
 .dhRead blockquote{white-space:pre-wrap;margin:0;border-left:3px solid #af8a75;padding-left:15px}
-.readingFocus :is(aside,.dock,header,.memberbar,.editionBar,.backupBar,footer){display:none!important}
+.readingFocus :is(aside,.dock,header,.memberbar,.editionBar,.backupBar,footer,.dhGuideRoot){display:none!important}
 .shell.readingFocus{display:block}
 .shell.readingFocus main{margin:auto;max-width:850px;width:100%;padding:14px}
 .dhHabit{margin-block:20px}
 .dhHabit label{margin-block:12px}
 .dhHabit label:has([type=checkbox]){display:flex;align-items:center;min-height:44px}
 .dhHabit progress{max-width:100%}
-@media print{.backupBar,.readActions,.dhRead small{display:none!important}}
+
+/* Dear Her Guide (AI planning companion) */
+.dhGuideRoot{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.dhGuideFab{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:10px 18px;border-radius:99px;background:#21483d;color:#fcfaf6;font:600 14px/1 system-ui,sans-serif;box-shadow:0 12px 30px #1b342c38;border:1px solid #2e5d50;cursor:pointer;transition:transform .15s,background .15s}
+.dhGuideFab:hover{background:#2a594c;transform:translateY(-1px)}
+.dhGuideFab.isOpen{background:#894758;border-color:#894758}
+.dhGuideFab svg{width:17px;height:17px}
+.dhGuidePanel{width:min(390px,calc(100vw - 24px));height:min(560px,calc(100dvh - 110px));display:flex;flex-direction:column;background:#fcfaf6;color:#2c2524;border:1px solid #e4ddd2;border-radius:22px;box-shadow:0 22px 60px #27191c33;overflow:hidden;animation:show .2s ease-out}
+.dhGuideHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:#f5efe6;border-bottom:1px solid #e4ddd2}
+.dhGuideTitle{display:flex;align-items:center;gap:10px;min-width:0}
+.dhGuideTitle strong{display:block;font:600 15px/1.2 Georgia,serif;color:#21483d}
+.dhGuideTitle small{display:block;font-size:12px;color:#6b5a45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:215px}
+.dhGuideBadge{width:34px;height:34px;flex-shrink:0;border-radius:50%;background:#21483d;color:#fcfaf6;display:grid;place-items:center}
+.dhGuideBadge svg{width:16px;height:16px}
+.dhGuideHeadBtns{display:flex;align-items:center;gap:4px}
+.dhGuideHeadBtns button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#5c4d48;background:transparent;cursor:pointer}
+.dhGuideHeadBtns button:hover{background:#e8dfd3;color:#21483d}
+.dhGuideHeadBtns svg{width:16px;height:16px}
+.dhGuideBody{flex:1;min-height:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.dhGuideWelcome p{margin:0 0 12px;font-size:14px;line-height:1.55;color:#3d3330;background:white;border:1px solid #ebe3d8;border-radius:16px;padding:13px 14px}
+.dhGuideChips{display:flex;flex-wrap:wrap;gap:7px}
+.dhGuideChips button{text-align:left;font-size:13px;font-weight:600;color:#21483d;background:#eef3ee;border:1px solid #d5e0d6;border-radius:14px;padding:8px 12px;cursor:pointer;line-height:1.3;transition:.15s}
+.dhGuideChips button:hover{background:#21483d;color:white;border-color:#21483d}
+.dhGuideMsg{max-width:90%;border-radius:16px;padding:11px 13px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.dhGuideMsg.isUser{align-self:flex-end;background:#21483d;color:#fcfaf6;border-bottom-right-radius:5px}
+.dhGuideMsg.isUser p{margin:0}
+.dhGuideMsg.isBot{align-self:flex-start;background:white;color:#302725;border:1px solid #e9e0d5;border-bottom-left-radius:5px}
+.dhGuideText p{margin:0 0 4px}
+.dhGuideText p:last-child{margin-bottom:0}
+.dhGuideGap{height:6px}
+.dhGuideActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.dhGuideNavBtn{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:99px;background:#f6e8e5;color:#733749;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
+.dhGuideNavBtn:hover{background:#894758;color:white}
+.dhGuideNavBtn svg{width:13px;height:13px}
+.dhGuideCopy{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:3px 6px;border-radius:6px;font-size:11px;font-weight:600;color:#7c6d67;background:transparent;cursor:pointer}
+.dhGuideCopy:hover{color:#21483d;background:#f3ede4}
+.dhGuideCopy svg{width:12px;height:12px}
+.dhGuideTyping{font-style:italic;color:#6b5a45}
+.dhGuideQuickBar{display:flex;align-items:center;padding:6px 12px 0;background:#fcfaf6;border-top:1px solid #efe7dc}
+.dhGuideHintBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;background:#f5efe6;color:#6b5a45;font-size:12px;font-weight:600;cursor:pointer}
+.dhGuideHintBtn:hover:not(:disabled){background:#21483d;color:white}
+.dhGuideHintBtn:disabled{opacity:.45;cursor:default}
+.dhGuideHintBtn svg{width:13px;height:13px}
+.dhGuideForm{display:flex;align-items:center;gap:8px;padding:8px 12px 12px;background:#fcfaf6}
+.dhGuideForm input{flex:1;min-width:0;min-height:42px;padding:8px 12px;border-radius:99px;border:1px solid #d7ccc0;background:white;color:#2c2524;font-size:14px}
+.dhGuideForm input:focus{outline:none;border-color:#21483d;box-shadow:0 0 0 2px #21483d22}
+.dhGuideForm button{width:40px;height:40px;flex-shrink:0;border-radius:50%;background:#21483d;color:white;display:grid;place-items:center;cursor:pointer}
+.dhGuideForm button:disabled{opacity:.4;cursor:default}
+.dhGuideForm button svg{width:16px;height:16px}
+@media(max-width:1050px){.dhGuideRoot{right:14px;bottom:84px}.dhGuidePanel{height:min(520px,calc(100dvh - 165px))}}
+@media print{.backupBar,.readActions,.dhRead small,.dhGuideRoot{display:none!important}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}

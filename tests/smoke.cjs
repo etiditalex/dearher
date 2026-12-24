@@ -81,6 +81,7 @@ async function call(
         html.includes('href="/?signup=1"') && html.includes('href="/?login=1"'),
       );
       assert.ok(!html.includes("Plan my week"));
+      assert.ok(!html.includes("Open Dear Her Guide"));
       assert.match(html, /href="\/\?signup=1&amp;cards=1">Explore the cards/);
       assert.ok(!html.includes("/cards/january.webp"));
       const photos = html.match(/<img[^>]+src="\/landing\/\d.jpg"/g) || [];
@@ -90,6 +91,7 @@ async function call(
     if (expected === "Plan my week") {
       assert.match(html, /<nav>.*?Monthly Cards.*?<\/nav>/s);
       assert.match(html, /class="plannerCards" href="\/cards\?month=1"/);
+      assert.ok(html.includes("Open Dear Her Guide"));
     }
     if (expected === "Create free account")
       assert.equal(html.includes("Plan my week"), false);
@@ -103,12 +105,18 @@ async function call(
       assert.ok(html.includes(images[0]) && html.includes(images[1]));
       assert.match(html, /<nav>.*?Home.*?Monthly Cards.*?<\/nav>/s);
       assert.ok(html.includes("Back to planner"));
+      assert.ok(html.includes("Open Dear Her Guide"));
       assert.ok(!html.includes("Read card as text"));
     } else
       assert.ok(
         !images.slice(2).some((src) => html.includes(src)) &&
           !html.includes("How will I show myself love?"),
       );
+  }
+  if (path === "/api/assistant" && status === 200) {
+    const parsed = JSON.parse(html);
+    assert.ok(parsed.reply.includes("January intentions"));
+    assert.ok(Array.isArray(parsed.actions) && parsed.actions.length >= 1);
   }
   if (!googlePost && mode?.includes("destination=cards"))
     assert.equal(res.getHeader("location"), "/cards");
@@ -155,11 +163,22 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   const signedMember = await user(cookie.split("=")[1]);
   await persist(signedMember.id, 0, {
     "1-0": "Esther",
+    "5-0": "Steadiness",
     "12-0": "Walk in peace today",
+    "13-0": "Save KSh 5,000 monthly",
     card1: "Begin 2027 with gratitude",
   });
   await call("", cookie, "Welcome, Esther");
   await call("", cookie, "Begin 2027 with gratitude", "/cards");
+  await call({ message: "Where do I start?" }, "", "", "/api/assistant", 401);
+  await call(
+    { message: "Give me a hint for this page", context: { page: 13, month: 0 } },
+    cookie,
+    "",
+    "/api/assistant",
+    200,
+  );
+  await call("", cookie, "January intentions", "/api/assistant");
   await call("", cookie, "← Back to planner", "/?print=1");
   await call("", cookie, "← Back to planner", "/?help=1");
   await call("", cookie, "Profile details", "/?plans=1");
@@ -245,6 +264,7 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   const admin = await call("login", "", "", "/admin/session");
   await call("", admin, "Total members", "/admin");
   await call("", admin, "dhSidebar", "/admin?inbox=1");
+  await call("", admin, "Train Dear Her Guide", "/admin?guide=1");
   await call("", admin, "a@example.org", "/admin/export");
   await call("logout", admin, "", "/admin/session");
   await call("", admin, "Admin sign in", "/admin");

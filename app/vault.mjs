@@ -1,6 +1,6 @@
 import { db } from "./accounts.mjs";
 import { cloud } from "./storage.mjs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 // Dedicated private object store. Browser clients never receive storage credentials.
 const bucket = "dearher-private-v1";
@@ -108,4 +108,135 @@ export async function updateTicket(id,rev,state,actor){
   const [last]=await list(path,1);
   if((last||pad(0))!==pad(rev))return false;
   return write(path+"/"+pad(rev+1),{rev:rev+1,state,actor,changed:Date.now()});
+}
+
+const safeGuideHref = (href) => {
+  const h = String(href || "").trim();
+  if (!h) return "";
+  return (
+    /^\/#([0-9]|[1-5][0-9]|6[0-8])\/([0-9]|1[01])$/.test(h) ||
+    /^\/cards\?month=([1-9]|1[0-2])$/.test(h) ||
+    h === "/?plans=1" ||
+    h === "/?print=1#print" ||
+    h === "/?help=1#help" ||
+    h === "/"
+  )
+    ? h
+    : "";
+};
+
+const GUIDE_NOTES_PATH = "guide/notes";
+export async function guideNotes() {
+  const [name] = await list(GUIDE_NOTES_PATH, 1);
+  if (!name) return { rev: 0, items: [] };
+  const doc = await read(GUIDE_NOTES_PATH + "/" + name);
+  return { rev: doc?.rev || 0, items: Array.isArray(doc?.items) ? doc.items : [] };
+}
+
+export async function saveGuideNote(raw, actor) {
+  const title = String(raw?.title || "").trim().slice(0, 120);
+  const answer = String(raw?.answer || "").trim().slice(0, 1800);
+  const keywords = String(raw?.keywords || "")
+    .split(/[,\n]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+    .slice(0, 16);
+  const pageRaw = raw?.page === "" || raw?.page === null || raw?.page === undefined ? null : Number(raw.page);
+  const page = Number.isInteger(pageRaw) && pageRaw >= -1 && pageRaw < 69 ? pageRaw : null;
+  const ctaLabel = String(raw?.ctaLabel || "").trim().slice(0, 50);
+  const ctaHref = safeGuideHref(raw?.ctaHref);
+  if (!title || !answer) return { error: "Title and guidance text are required." };
+  for (let tries = 0; tries < 3; tries++) {
+    const cur = await guideNotes();
+    const existingId = String(raw?.id || "").trim();
+    const id = existingId && /^[a-z0-9-]{8,64}$/i.test(existingId) ? existingId : randomUUID();
+    const entry = {
+      id,
+      title,
+      keywords,
+      page,
+      answer,
+      ctaLabel: ctaHref ? ctaLabel || "Open page →" : "",
+      ctaHref,
+      updatedAt: Date.now(),
+      actor: String(actor || "staff").slice(0, 120),
+    };
+    const rest = cur.items.filter((item) => item.id !== id);
+    if (rest.length >= 150) return { error: "Maximum of 150 training notes reached." };
+    const items = [entry, ...rest];
+    const rev = cur.rev + 1;
+    if (await write(GUIDE_NOTES_PATH + "/" + pad(rev), { rev, items })) {
+      if (rev > 5) await remove([GUIDE_NOTES_PATH + "/" + pad(rev - 5)]).catch(() => {});
+      return { ok: true, id, rev };
+    }
+  }
+  return { error: "Another administrator updated training notes. Please retry." };
+}
+
+export async function deleteGuideNote(id, actor) {
+  const target = String(id || "").trim();
+  if (!target) return false;
+  for (let tries = 0; tries < 3; tries++) {
+    const cur = await guideNotes();
+    const items = cur.items.filter((item) => item.id !== target);
+    if (items.length === cur.items.length) return true;
+    const rev = cur.rev + 1;
+    if (await write(GUIDE_NOTES_PATH + "/" + pad(rev), { rev, items, deletedBy: actor })) {
+      if (rev > 5) await remove([GUIDE_NOTES_PATH + "/" + pad(rev - 5)]).catch(() => {});
+      return true;
+    }
+  }
+  return false;
+}
+
+const chatFolder = (uid) => "guide/chat/" + createHash("sha256").update(uid).digest("hex");
+function sanitizeChatMessages(messages) {
+  if (!Array.isArray(messages)) return [];
+  return messages
+    .slice(-30)
+    .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
+    .map((m) => ({
+      id: String(m.id || randomUUID()).slice(0, 64),
+      role: m.role,
+      content: m.content.trim().slice(0, 2000),
+      ...(m.role === "assistant" && Array.isArray(m.actions)
+        ? {
+            actions: m.actions
+              .slice(0, 4)
+              .filter((a) => a && typeof a.label === "string" && safeGuideHref(a.href))
+              .map((a) => ({
+                label: a.label.trim().slice(0, 60),
+                href: safeGuideHref(a.href),
+                ...(a.mode && ["interactive", "founder", "reading", "reminders"].includes(a.mode) ? { mode: a.mode } : {}),
+              })),
+          }
+        : {}),
+      at: Number.isFinite(m.at) ? m.at : Date.now(),
+    }));
+}
+
+export async function loadGuideChat(uid) {
+  const path = chatFolder(uid);
+  const [name] = await list(path, 1);
+  if (!name) return { rev: 0, messages: [] };
+  const doc = await read(path + "/" + name);
+  return { rev: doc?.rev || 0, messages: Array.isArray(doc?.messages) ? doc.messages : [] };
+}
+
+export async function saveGuideChat(uid, messages) {
+  const path = chatFolder(uid);
+  const clean = sanitizeChatMessages(messages);
+  for (let tries = 0; tries < 3; tries++) {
+    const cur = await loadGuideChat(uid);
+    const rev = cur.rev + 1;
+    if (await write(path + "/" + pad(rev), { rev, messages: clean })) {
+      if (rev > 3) await remove([path + "/" + pad(rev - 3)]).catch(() => {});
+      return { ok: true, rev, messages: clean };
+    }
+  }
+  return { ok: false };
+}
+
+export async function clearGuideChat(uid) {
+  return saveGuideChat(uid, []);
 }
