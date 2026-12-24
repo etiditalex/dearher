@@ -63,7 +63,8 @@ export async function DELETE(req) {
   if (!member) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
-  await clearGuideChat(member.id).catch(() => {});
+  const cleared = await clearGuideChat(member.id).catch(() => null);
+  if (!cleared?.ok) return NextResponse.json({ ok: false }, { status: 503 });
   return NextResponse.json({ ok: true });
 }
 
@@ -145,13 +146,13 @@ export async function POST(req) {
 
   // Fetch reader's own saved planner data, Founder training notes, and synced chat from Supabase
   const [cloudPlanner, trainingDoc, existingChat] = await Promise.all([
-    latest(member.id).catch(() => ({ rev: 0, data: null })),
+    body.useSavedEntries === true ? latest(member.id).catch(() => null) : null,
     guideNotes().catch(() => ({ rev: 0, items: [] })),
     loadGuideChat(member.id).catch(() => ({ rev: 0, messages: [] })),
   ]);
 
   const customNotes = trainingDoc?.items || [];
-  const insights = extractReaderInsights(
+  const insights = cloudPlanner?.data && extractReaderInsights(
     cloudPlanner?.data,
     member.plan === "premium" ? "premium" : "free",
     context,
@@ -173,7 +174,7 @@ export async function POST(req) {
         }))
     : [];
   const history =
-    clientHistory.length > 0
+    Array.isArray(body.history)
       ? clientHistory
       : existingChat.messages.slice(-10).map((m) => ({
           role: m.role,
@@ -185,6 +186,7 @@ export async function POST(req) {
   let reply = "";
   let actions = [];
   let mode = "guide";
+  let issue = provider ? "incomplete" : "not_configured";
 
   if (provider) {
     try {
@@ -199,26 +201,17 @@ export async function POST(req) {
       const llm = await callLLMProvider(provider, systemPrompt, history, message);
       if (llm?.reply) {
         reply = llm.reply;
-        const parsedActions = sanitizeActions(llm.actions, member.plan);
-        actions =
-          parsedActions.length > 0
-            ? parsedActions
-            : sanitizeActions(
-                generateBuiltInReply({
-                  message,
-                  member,
-                  context,
-                  progress,
-                  insights,
-                  customNotes,
-                  history,
-                }).actions,
-                member.plan,
-              );
+        actions = sanitizeActions(llm.actions, member.plan);
+        issue = null;
         mode = "llm:" + provider.id;
       }
     } catch (err) {
-      console.error("[dearher-guide]", provider.label, err?.message || err);
+      issue = err?.issue || (err?.name === "TimeoutError" ? "timeout" :
+        err instanceof SyntaxError ? "incomplete" : "unavailable");
+      console.warn("[dearher-guide]", provider.id, issue, err?.status);
+      if (issue === "blocked") {
+        return NextResponse.json({ error: "I couldn't answer this request. Try asking about a specific planner task." }, { status: 422 });
+      }
     }
   }
 
@@ -241,9 +234,9 @@ export async function POST(req) {
   const nextMessages = [
     ...(existingChat.messages || []),
     { id: now + "-u", role: "user", content: message, at: now },
-    { id: now + "-a", role: "assistant", content: reply, actions, at: now + 1 },
+    { id: now + "-a", role: "assistant", content: reply, actions, mode, issue, at: now + 1 },
   ].slice(-30);
-  await saveGuideChat(member.id, nextMessages).catch(() => {});
+  const saved = await saveGuideChat(member.id, nextMessages).catch(() => null);
 
-  return NextResponse.json({ reply, actions, mode, synced: true });
+  return NextResponse.json({ reply, actions, mode, issue, synced: Boolean(saved?.ok) });
 }

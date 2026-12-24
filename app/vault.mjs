@@ -198,7 +198,11 @@ function sanitizeChatMessages(messages) {
     .map((m) => ({
       id: String(m.id || randomUUID()).slice(0, 64),
       role: m.role,
-      content: m.content.trim().slice(0, 2000),
+      content: m.content.trim().slice(0, 4000),
+      ...(m.role === "assistant" && m.mode ? {
+        mode: String(m.mode).slice(0, 40),
+        issue: m.issue ? String(m.issue).slice(0, 32) : null,
+      } : {}),
       ...(m.role === "assistant" && Array.isArray(m.actions)
         ? {
             actions: m.actions

@@ -91,6 +91,20 @@ function quickPromptsForContext({ page = 0, month = 0, onCards = false, locked =
   ];
 }
 
+function sourceLabel(msg) {
+  if (msg.mode === "llm:gemini") return "Gemini";
+  if (msg.mode?.startsWith("llm:")) return "AI guide";
+  if (msg.mode !== "guide") return "";
+  const reasons = {
+    timeout: "AI timed out",
+    configuration: "AI setup needs attention",
+    limit: "AI request limit reached",
+    incomplete: "AI reply incomplete",
+    not_configured: "AI not connected",
+  };
+  return "Planner tips / " + (reasons[msg.issue] || "AI unavailable");
+}
+
 function FormattedReply({ text }) {
   const lines = String(text || "").split("\n");
   return (
@@ -122,6 +136,8 @@ export default function Assistant({ member, context, progress, onNavigate }) {
   const [busy, setBusy] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [useSavedEntries, setUseSavedEntries] = useState(false);
+  const changed = useRef(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const storageKey = "dh.guide." + (member?.id || "anon");
@@ -140,6 +156,9 @@ export default function Assistant({ member, context, progress, onNavigate }) {
 
   useEffect(() => {
     let cancelled = false;
+    changed.current = false;
+    setUseSavedEntries(false);
+    setMessages([]);
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null");
       if (Array.isArray(saved) && saved.length) setMessages(saved.slice(-30));
@@ -148,7 +167,7 @@ export default function Assistant({ member, context, progress, onNavigate }) {
       fetch("/api/assistant", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (cancelled || !Array.isArray(data?.messages)) return;
+          if (cancelled || changed.current || !Array.isArray(data?.messages)) return;
           if (data.messages.length > 0) {
             setMessages(data.messages.slice(-30));
           }
@@ -161,11 +180,19 @@ export default function Assistant({ member, context, progress, onNavigate }) {
   }, [storageKey, member?.id]);
 
   async function resetChat() {
-    setMessages([]);
+    if (busy) return;
+    changed.current = true;
+    setBusy(true);
     try {
-      sessionStorage.removeItem(storageKey);
-    } catch {}
-    fetch("/api/assistant", { method: "DELETE" }).catch(() => {});
+      const res = await fetch("/api/assistant", { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      setMessages([]);
+      setUseSavedEntries(false);
+    } catch {
+      window.alert("Couldn't start a new chat. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -193,13 +220,18 @@ export default function Assistant({ member, context, progress, onNavigate }) {
 
   useEffect(() => {
     if (open && listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight;
+      const list = listRef.current;
+      const last = list.lastElementChild;
+      list.scrollTop = !busy && last?.classList.contains("isBot")
+        ? list.scrollTop + last.getBoundingClientRect().top - list.getBoundingClientRect().top - 12
+        : list.scrollHeight;
     }
   }, [messages, busy, open]);
 
   async function ask(rawText) {
     const text = String(rawText ?? input).trim();
     if (!text || busy) return;
+    changed.current = true;
     const userMsg = { id: Date.now() + "-u", role: "user", content: text };
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
@@ -208,10 +240,12 @@ export default function Assistant({ member, context, progress, onNavigate }) {
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
+        signal: AbortSignal.timeout(40000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: text,
-          history: messages.slice(-10).map((m) => ({
+          useSavedEntries,
+          history: messages.filter((m) => !m.failed).slice(-10).map((m) => ({
             role: m.role,
             content: m.content,
           })),
@@ -226,11 +260,11 @@ export default function Assistant({ member, context, progress, onNavigate }) {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      if (!res.ok || typeof data.reply !== "string" || !data.reply.trim()) {
         setMessages((old) => [
           ...old,
           {
-            id: Date.now() + "-e",
+            id: Date.now() + "-e", failed: true,
             role: "assistant",
             content:
               data.error ||
@@ -245,6 +279,7 @@ export default function Assistant({ member, context, progress, onNavigate }) {
             id: Date.now() + "-a",
             role: "assistant",
             content: data.reply,
+            mode: data.mode, issue: data.issue, synced: data.synced,
             actions: Array.isArray(data.actions) ? data.actions : [],
           },
         ]);
@@ -253,10 +288,10 @@ export default function Assistant({ member, context, progress, onNavigate }) {
       setMessages((old) => [
         ...old,
         {
-          id: Date.now() + "-e",
+          id: Date.now() + "-e", failed: true,
           role: "assistant",
           content:
-            "You seem to be offline right now. Your writing still saves on this browser, and I’ll be ready to help as soon as you reconnect.",
+            "The guide did not respond. Check your connection and try again.",
           actions: [],
         },
       ]);
@@ -307,7 +342,7 @@ export default function Assistant({ member, context, progress, onNavigate }) {
                   type="button"
                   aria-label="Start a new chat"
                   title="New chat"
-                  onClick={resetChat}
+                  disabled={busy} onClick={resetChat}
                 >
                   <RotateCcw aria-hidden="true" />
                 </button>
@@ -323,7 +358,7 @@ export default function Assistant({ member, context, progress, onNavigate }) {
             </div>
           </div>
 
-          <div className="dhGuideBody" ref={listRef}>
+          <div className="dhGuideBody" role="log" aria-label="Guide conversation" ref={listRef}>
             {messages.length === 0 ? (
               <div className="dhGuideWelcome">
                 <p>
@@ -353,6 +388,7 @@ export default function Assistant({ member, context, progress, onNavigate }) {
                   >
                     {msg.role === "assistant" ? (
                       <>
+                        <small>{sourceLabel(msg)}{msg.synced === false && " / Chat not synced"}</small>
                         <FormattedReply text={msg.content} />
                         {msg.actions?.length > 0 && (
                           <div className="dhGuideActions">
@@ -401,7 +437,7 @@ export default function Assistant({ member, context, progress, onNavigate }) {
             )}
           </div>
 
-          <div className="dhGuideQuickBar">
+          <div className="dhGuideQuickBar" style={{flexWrap: "wrap", gap: 6}}>
             <button
               type="button"
               className="dhGuideHintBtn"
@@ -410,6 +446,11 @@ export default function Assistant({ member, context, progress, onNavigate }) {
             >
               <Lightbulb aria-hidden="true" /> Hint for this page
             </button>
+            <label style={{fontSize: 12, display: "flex", alignItems: "center"}}>
+              <input type="checkbox" checked={useSavedEntries} disabled={busy}
+                onChange={(e) => setUseSavedEntries(e.target.checked)} />
+              Share saved entries with AI
+            </label>
           </div>
 
           <form

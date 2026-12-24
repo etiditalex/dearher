@@ -31,7 +31,7 @@ export function detectAIProvider(env = process.env) {
       id: "gemini",
       label: "Google Gemini",
       key: env.GEMINI_API_KEY.trim(),
-      model: overrideModel || "gemini-2.5-flash",
+      model: (overrideModel || "gemini-3.5-flash-lite").replace(/^models\//, ""),
     };
   }
   if (env.GROQ_API_KEY?.trim()) {
@@ -185,19 +185,34 @@ export async function callLLMProvider(provider, systemPrompt, history, message) 
       { role: "user", parts: [{ text: message }] },
     ];
     const generationConfig = {
-      temperature: 0.72,
-      maxOutputTokens: 1600,
+      temperature: 0.4,
+      maxOutputTokens: 3072,
       responseMimeType: "application/json",
+      responseSchema: {
+        type: "OBJECT",
+        required: ["reply", "actions"],
+        properties: {
+          reply: { type: "STRING" },
+          actions: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              required: ["label", "href"],
+              properties: {
+                label: { type: "STRING" },
+                href: { type: "STRING" },
+                mode: { type: "STRING", enum: ["interactive", "reading", "founder", "reminders"] },
+              },
+            },
+          },
+        },
+      },
     };
-    // Prevent Gemini 2.5 thinking tokens from consuming the JSON output budget
-    if (/2\.5/.test(provider.model)) {
-      generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    }
     const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(provider.model)}:generateContent?key=${encodeURIComponent(provider.key)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(provider.model)}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": provider.key },
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
           contents,
@@ -207,16 +222,23 @@ export async function callLLMProvider(provider, systemPrompt, history, message) 
       },
     );
     if (!r.ok) {
-      const errBody = await r.text().catch(() => "");
-      throw Error(`Gemini HTTP ${r.status}: ${errBody.slice(0, 180)}`);
+      const issue = r.status === 429 ? "limit" : r.status < 500 ? "configuration" : "unavailable";
+      throw Object.assign(new Error("Gemini HTTP " + r.status), { issue, status: r.status });
     }
     const data = await r.json();
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const text = parts
+    const candidate = data?.candidates?.[0];
+    if (data?.promptFeedback?.blockReason || (candidate?.finishReason && candidate.finishReason !== "STOP")) {
+      const issue = candidate?.finishReason === "MAX_TOKENS" ? "incomplete" : "blocked";
+      throw Object.assign(new Error("No complete answer"), { issue });
+    }
+    const text = (candidate?.content?.parts || [])
       .filter((p) => !p.thought && typeof p.text === "string")
-      .map((p) => p.text)
-      .join("\n");
-    return parseJsonReply(text);
+      .map((p) => p.text).join("");
+    const result = JSON.parse(text);
+    if (typeof result?.reply !== "string" || !result.reply.trim() || !Array.isArray(result.actions)) {
+      throw new SyntaxError("Invalid guide response");
+    }
+    return { reply: result.reply.trim(), actions: result.actions };
   }
 
   if (provider.kind === "anthropic") {
