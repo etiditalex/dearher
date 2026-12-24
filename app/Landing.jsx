@@ -46,7 +46,14 @@ export default function Landing({ printEdition, help, signedIn = false }) {
           </a>
           <b>DEAR HER</b>
           <a className="join" href={signedIn ? "/" : "/?login=1"}>
-            {signedIn ? "← Back to planner" : "Sign In"}
+            {signedIn ? (
+              <>
+                <span className="ctaFull">← Back to planner</span>
+                <span className="ctaShort">← Planner</span>
+              </>
+            ) : (
+              "Sign In"
+            )}
           </a>
         </div>
         <main className="front">

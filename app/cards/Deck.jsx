@@ -33,6 +33,7 @@ import {
   CARD_LAYOUT,
   CARD_PALETTE,
 } from "./card-layout.mjs";
+import { isPhoneWrite, MobileWriteSheet } from "../MobileWrite.jsx";
 
 const digest = async (s) =>
   Array.from(
@@ -62,6 +63,13 @@ function InteractiveCardBack({
   inputId,
 }) {
   const canvasRef = useRef(null);
+  const [phoneWrite, setPhoneWrite] = useState(false);
+  const openPhoneWrite = (event) => {
+    if (!isPhoneWrite()) return;
+    event.preventDefault();
+    event.currentTarget?.blur?.();
+    setPhoneWrite(true);
+  };
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -144,6 +152,8 @@ function InteractiveCardBack({
           placeholder="Write your thoughts…"
           value={note}
           onChange={onNote}
+          onPointerDown={openPhoneWrite}
+          onFocus={openPhoneWrite}
           style={{
             left: CARD_LAYOUT.lines.left + "%",
             top: CARD_LAYOUT.lines.top + "%",
@@ -151,6 +161,15 @@ function InteractiveCardBack({
             height: CARD_LAYOUT.lines.height + "%",
             "--step": CARD_LAYOUT.lines.stepCqw + "cqw",
           }}
+        />
+      )}
+      {phoneWrite && (
+        <MobileWriteSheet
+          label={prompt}
+          value={note}
+          placeholder="Write your thoughts…"
+          onChange={(value) => onNote({ target: { value } })}
+          onClose={() => setPhoneWrite(false)}
         />
       )}
     </div>

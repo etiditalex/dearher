@@ -22,16 +22,19 @@ export default function Reminders({ member, send, selectedDate, dialog }) {
     [status, report] = useState(""),
     [busy, setBusy] = useState(false),
     [items, setItems] = useState([]),
-    [now, tick] = useState(0);
+    [now, tick] = useState(0),
+    [zone, setZone] = useState("UTC");
   const key = "dearher:reminders:" + member.id;
   const retry = useRef(null);
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   function readList() {
     const stored = JSON.parse(localStorage.getItem(key) || "[]");
     return stored.filter(
       (row) => row?.sendAt > Date.now() && Object.hasOwn(topics, row.topic),
     );
   }
+  useEffect(() => {
+    setZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  }, []);
   useEffect(() => {
     if (!selectedDate) return;
     const chosen =

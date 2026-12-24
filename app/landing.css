@@ -98,6 +98,9 @@
   padding: 8px 20px;
   font-size: 16px;
 }
+.welcome .topline .ctaShort {
+  display: none;
+}
 .introRow {
   display: grid;
   grid-template-columns: 1.1fr 1fr;
@@ -339,6 +342,13 @@
   }
   .welcome .topline b {
     font-size: clamp(18px, 5.2vw, 24px);
+    white-space: nowrap;
+  }
+  .welcome .topline .ctaFull {
+    display: none;
+  }
+  .welcome .topline .ctaShort {
+    display: inline;
   }
   .welcome .mark {
     min-width: 48px;
@@ -558,4 +568,4 @@
 #print input{font-size:16px;background:white;border:1px solid #cbb8aa;border-radius:9px;padding:10px;width:100%;min-height:45px}
 #print [role=alert]{color:#8a2333}
 #print small{font-size:14px}
-@media(max-width:760px){.welcome #print{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:28px}.welcome .paperLink{margin-inline:auto}.paperTabs button{font-size:13px}}
+@media(max-width:760px){.welcome #print{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:28px}.welcome .paperLink{margin-inline:auto}.paperTabs button{font-size:13px}.welcome #help input,.welcome #help textarea{font-size:16px}}

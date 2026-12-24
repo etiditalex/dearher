@@ -315,8 +315,16 @@
   .dhMini section {
     padding: 9px;
   }
+  .dhNav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
   .dhNav button,
   .dhNav a {
+    flex: 0 0 auto;
+    white-space: nowrap;
     font-size: 13px;
     gap: 5px;
   }
@@ -457,5 +465,11 @@
 @media (max-width: 740px) {
   .dhTrainRow {
     grid-template-columns: 1fr;
+  }
+  .dhGuideTrainForm input,
+  .dhGuideTrainForm textarea,
+  .dhGuideTrainForm select,
+  .dhTicketForm select {
+    font-size: 16px;
   }
 }

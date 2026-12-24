@@ -125,7 +125,7 @@
 .dhGuideHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:#f5efe6;border-bottom:1px solid #e4ddd2}
 .dhGuideTitle{display:flex;align-items:center;gap:10px;min-width:0}
 .dhGuideTitle strong{display:block;font:600 15px/1.2 Georgia,serif;color:#21483d}
-.dhGuideTitle small{display:block;font-size:12px;color:#6b5a45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:215px}
+.dhGuideTitle small{display:block;font-size:12px;letter-spacing:0;font-weight:500;color:#6b5a45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:215px}
 .dhGuideBadge{width:34px;height:34px;flex-shrink:0;border-radius:50%;background:#21483d;color:#fcfaf6;display:grid;place-items:center}
 .dhGuideBadge svg{width:16px;height:16px}
 .dhGuideHeadBtns{display:flex;align-items:center;gap:4px}

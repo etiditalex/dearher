@@ -36,6 +36,7 @@ import Reader from "./Reader.jsx";
 import Wellbeing from "./Wellbeing.jsx";
 import Reminders from "./Reminders.jsx";
 import Assistant from "./Assistant.jsx";
+import { isPhoneWrite, MobileWriteSheet } from "./MobileWrite.jsx";
 
 const art = [2, 1, 3, 2];
 const palette = [
@@ -75,6 +76,16 @@ function FounderInteractive({
     [size, setSize] = useState(12),
     [erasing, setErasing] = useState(false),
     [history, setHistory] = useState([]);
+  const [phoneWrite, setPhoneWrite] = useState(null);
+  const openPhoneWrite = (event, key, label) => {
+    if (!isPhoneWrite()) return;
+    event.preventDefault();
+    event.currentTarget?.blur?.();
+    setPhoneWrite({ key, label });
+  };
+  useEffect(() => {
+    setPhoneWrite(null);
+  }, [p]);
   const artData = layout.kind === "colouring" ? data["art" + p] : null;
 
   useEffect(() => {
@@ -211,10 +222,10 @@ function FounderInteractive({
               ? "Original 2027 Founder Edition · Flip to the next page or choose any section to write directly on the pages."
               : "Original 2027 Founder Edition"
             : layout.kind === "calendar"
-              ? "Click any date on the calendar, then write on the lines below."
+              ? "Tap any date on the calendar, then write on the lines below."
               : layout.kind === "actions"
                 ? `Write directly in each week’s box and tick when done · ${actionsDone} of ${layout.boxes.length} completed`
-                : "Click any line to write directly on the original page."}
+                : "Tap any line to write directly on the original page."}
         </p>
       )}
       <div className="founderStage">
@@ -235,6 +246,8 @@ function FounderInteractive({
                 placeholder="Write here…"
                 value={data[k] || ""}
                 onChange={(e) => set(k, e.target.value)}
+                onPointerDown={(e) => openPhoneWrite(e, k, f.label)}
+                onFocus={(e) => openPhoneWrite(e, k, f.label)}
                 style={{
                   left: f.left + "%",
                   top: f.top + "%",
@@ -280,6 +293,8 @@ function FounderInteractive({
                   placeholder="Add this week’s main action…"
                   value={data[k] || ""}
                   onChange={(e) => set(k, e.target.value)}
+                  onPointerDown={(e) => openPhoneWrite(e, k, box.label)}
+                  onFocus={(e) => openPhoneWrite(e, k, box.label)}
                   style={{
                     left: box.input.left + "%",
                     top: box.input.top + "%",
@@ -353,6 +368,20 @@ function FounderInteractive({
                   placeholder={`Write notes for ${day} ${month}…`}
                   value={data[p + "date" + day] || ""}
                   onChange={(e) => set(p + "date" + day, e.target.value)}
+                  onPointerDown={(e) =>
+                    openPhoneWrite(
+                      e,
+                      p + "date" + day,
+                      `Dates to remember for ${day} ${month}`,
+                    )
+                  }
+                  onFocus={(e) =>
+                    openPhoneWrite(
+                      e,
+                      p + "date" + day,
+                      `Dates to remember for ${day} ${month}`,
+                    )
+                  }
                   style={{
                     left: layout.notes.left + "%",
                     top: layout.notes.top + "%",
@@ -429,6 +458,14 @@ function FounderInteractive({
             })}
           </div>
         </section>
+      )}
+      {phoneWrite && (
+        <MobileWriteSheet
+          label={phoneWrite.label}
+          value={data[phoneWrite.key] || ""}
+          onChange={(value) => set(phoneWrite.key, value)}
+          onClose={() => setPhoneWrite(null)}
+        />
       )}
     </div>
   );
