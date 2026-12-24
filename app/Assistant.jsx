@@ -130,13 +130,16 @@ function FormattedReply({ text }) {
   );
 }
 
-export default function Assistant({ member, context, progress, onNavigate }) {
+export default function Assistant({ member, context, progress, onNavigate, draftFields = [], onInsertDraft }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [useSavedEntries, setUseSavedEntries] = useState(false);
+  const [field, setField] = useState("");
+  useEffect(() => { setField(""); }, [context?.page, context?.onCards, member?.id]);
+  const writing = field !== "" && !!draftFields[Number(field)];
   const changed = useRef(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
@@ -229,13 +232,16 @@ export default function Assistant({ member, context, progress, onNavigate }) {
   }, [messages, busy, open]);
 
   async function ask(rawText) {
-    const text = String(rawText ?? input).trim();
+    const drafting = rawText == null && writing;
+    const index = drafting ? Number(field) : null;
+    const text = String(rawText ?? input).trim() || (drafting ? "Draft an entry for " + draftFields[index] : "");
     if (!text || busy) return;
     changed.current = true;
     const userMsg = { id: Date.now() + "-u", role: "user", content: text };
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
     setInput("");
+    setField("");
     setBusy(true);
     try {
       const res = await fetch("/api/assistant", {
@@ -250,6 +256,7 @@ export default function Assistant({ member, context, progress, onNavigate }) {
             content: m.content,
           })),
           context: {
+            draftField: index,
             page: context?.page ?? 0,
             month: context?.month ?? 0,
             onCards: Boolean(context?.onCards),
@@ -279,6 +286,7 @@ export default function Assistant({ member, context, progress, onNavigate }) {
             id: Date.now() + "-a",
             role: "assistant",
             content: data.reply,
+            draft: drafting ? { page: context.page, index, label: draftFields[index] } : null,
             mode: data.mode, issue: data.issue, synced: data.synced,
             actions: Array.isArray(data.actions) ? data.actions : [],
           },
@@ -389,7 +397,17 @@ export default function Assistant({ member, context, progress, onNavigate }) {
                     {msg.role === "assistant" ? (
                       <>
                         <small>{sourceLabel(msg)}{msg.synced === false && " / Chat not synced"}</small>
+                        {msg.draft && <strong style={{display:"block",fontSize:12}}>{msg.draft.label}</strong>}
                         <FormattedReply text={msg.content} />
+                        {msg.draft && msg.draft.page === context.page &&
+                          draftFields[msg.draft.index] === msg.draft.label && (
+                          context.blankFields?.includes(msg.draft.label) ?
+                            <button type="button" className="dhGuideHintBtn" onClick={() => {
+                              onInsertDraft(msg.draft.index, msg.content.replaceAll("**", ""));
+                              setOpen(false);
+                            }}>Add to blank field</button>
+                            : <small>This field already has text. Copy to edit separately.</small>
+                        )}
                         {msg.actions?.length > 0 && (
                           <div className="dhGuideActions">
                             {msg.actions.map((a, idx) => (
@@ -453,11 +471,19 @@ export default function Assistant({ member, context, progress, onNavigate }) {
             </label>
           </div>
 
+          {draftFields.length > 0 && (
+            <select aria-label="Choose a field for writing help" value={field} disabled={busy}
+              style={{margin:"6px 12px 0",padding:6,maxWidth:"calc(100% - 24px)",border:"1px solid #ded6ca",borderRadius:10,color:"#21483d",background:"white",fontSize:14}}
+              onChange={e => setField(e.target.value)}>
+              <option value="">Ask a question or choose a field to draft</option>
+              {draftFields.map((label,i) => <option key={i} value={i}>Write for me - {label}</option>)}
+            </select>
+          )}
           <form
             className="dhGuideForm"
             onSubmit={(e) => {
               e.preventDefault();
-              ask(input);
+              ask();
             }}
           >
             <input
@@ -466,12 +492,12 @@ export default function Assistant({ member, context, progress, onNavigate }) {
               value={input}
               maxLength={800}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask for a hint, help planning, or a page…"
+              placeholder={writing ? "Optional details, then send for a draft" : "Ask for a hint, help planning, or a page."}
               aria-label="Ask Dear Her Guide"
             />
             <button
               type="submit"
-              disabled={busy || !input.trim()}
+              disabled={busy || (!writing && !input.trim())}
               aria-label="Send message"
             >
               <Send aria-hidden="true" />

@@ -1822,6 +1822,12 @@ export default function Planner({
         ))}
       </div>
       <Assistant
+        draftFields={!plans && !locked && p > 0 && p !== 68 && fields[0] !== "Mon" ? fields : []}
+        onInsertDraft={(index, text) => {
+          if (locked || plans || !fields[index] || !text.trim()) return;
+          const key = p + "-" + index;
+          setData(old => old[key]?.trim() ? old : { ...old, [key]: text.trim() });
+        }}
         member={{ ...member, name: data["1-0"] || profileName || member.name }}
         context={{
           page: p,

@@ -116,6 +116,7 @@ export async function POST(req) {
         ? rawCtx.month
         : 0,
     onCards: Boolean(rawCtx.onCards),
+    draftField: Number.isInteger(rawCtx.draftField) ? rawCtx.draftField : null,
     viewMode: ["interactive", "founder", "reading"].includes(rawCtx.viewMode)
       ? rawCtx.viewMode
       : "interactive",
@@ -170,7 +171,7 @@ export async function POST(req) {
         )
         .map((m) => ({
           role: m.role,
-          content: m.content.trim().slice(0, 800),
+          content: m.content.trim().slice(0, 2000),
         }))
     : [];
   const history =
