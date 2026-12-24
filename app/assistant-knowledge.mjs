@@ -104,8 +104,8 @@ export function quickPromptsForContext({ page = 0, month = 0, onCards = false, l
     return [
       "Where should I start?",
       "Help me plan this week",
-      "Take me to my vision board",
-      "What’s inside this planner?",
+      "Help me build a realistic KSh savings plan",
+      "I feel overwhelmed — help me reset",
     ];
   }
   if (kind === "calendar") {
@@ -118,7 +118,7 @@ export function quickPromptsForContext({ page = 0, month = 0, onCards = false, l
   if (kind === "actions") {
     return [
       "Help me break down this week",
-      "Give me an example weekly action",
+      "Draft a 4-week plan for my top goal",
       "Open this month’s reflection",
     ];
   }
@@ -138,7 +138,7 @@ export function quickPromptsForContext({ page = 0, month = 0, onCards = false, l
   }
   return [
     "Give me a hint for this page",
-    "Help me start writing",
+    "Draft a starter answer for me",
     "What should I do next?",
   ];
 }
@@ -210,10 +210,10 @@ function cardHint(monthNumber) {
     scripture,
     prompt,
     starter:
-      `Take a slow breath and look at the theme **${theme}** (${scripture}). For “${prompt}”, try finishing one of these lines directly on the 3 ruled lines of the back card:\n` +
+      `Take a slow breath and sit with the theme **${theme}** (${scripture}). For **“${prompt}”**, here are three natural ways you could fill the 3 ruled lines on the back of the card:\n` +
       `• “One small step I feel invited to take this month is…”\n` +
-      `• “I want to honour ${theme.toLowerCase()} by…”\n` +
-      `• “Right now, what matters most to me is…”`,
+      `• “I want to honour ${theme.toLowerCase()} in my daily life by…”\n` +
+      `• “Right now, what I most need to trust God with is…”`,
   };
 }
 
@@ -255,7 +255,7 @@ export function sanitizeActions(rawActions, plan) {
   return uniqueActions(valid);
 }
 
-const clip = (s, max = 110) => {
+const clip = (s, max = 140) => {
   const clean = String(s || "").trim().replace(/\s+/g, " ");
   if (!clean) return "";
   return clean.length > max ? clean.slice(0, max - 1) + "…" : clean;
@@ -310,6 +310,12 @@ export function extractReaderInsights(plannerData, plan, context = {}) {
   const cardNote = cardUnlocked ? clip(d["card" + (m + 1)]) : "";
 
   const curPage = dir.pages[p];
+  const currentPageEntries = !context.onCards && curPage?.unlocked && curPage.prompts.length
+    ? curPage.prompts
+        .map((label, i) => ({ label, value: clip(d[p + "-" + i], 180) }))
+        .filter((x) => x.value)
+    : [];
+
   const blankFieldsOnCurrent = context.onCards
     ? cardUnlocked && !cardNote
       ? [dir.cards[m]?.prompt || "Monthly reflection"]
@@ -318,21 +324,36 @@ export function extractReaderInsights(plannerData, plan, context = {}) {
       ? curPage.prompts.filter((_, i) => !String(d[p + "-" + i] || "").trim())
       : [];
 
+  const lifeAreas = [];
+  for (let id = 6; id <= 11; id++) {
+    if (!canRead(id)) continue;
+    const pg = dir.pages[id];
+    const filled = pg.prompts
+      .map((label, i) => ({ label, value: clip(d[id + "-" + i], 110) }))
+      .filter((x) => x.value);
+    if (filled.length) {
+      lifeAreas.push({ id, title: pg.title, entries: filled });
+    }
+  }
+
   return {
     filledCount,
     word2027: canRead(5) ? clip(d["5-0"], 60) : "",
-    yearlyPriorities: canRead(5) ? clip(d["5-1"], 130) : "",
-    leavingBehind: canRead(5) ? clip(d["5-2"], 100) : "",
-    visionFeel: canRead(4) ? clip(d["4-0"], 100) : "",
-    visionCreate: canRead(4) ? clip(d["4-1"], 100) : "",
-    promise: canRead(2) ? clip(d["2-2"], 100) : "",
+    yearlyPriorities: canRead(5) ? clip(d["5-1"], 160) : "",
+    leavingBehind: canRead(5) ? clip(d["5-2"], 120) : "",
+    visionFeel: canRead(4) ? clip(d["4-0"], 120) : "",
+    visionCreate: canRead(4) ? clip(d["4-1"], 120) : "",
+    promise: canRead(2) ? clip(d["2-2"], 120) : "",
+    futureLetter: canRead(3) ? clip(d["3-0"], 150) : "",
     monthName: MONTH_NAMES[m] || "January",
     monthIntentions,
     monthActions,
     monthCalendarNotes,
     monthReflection,
     cardNote,
+    currentPageEntries,
     blankFieldsOnCurrent,
+    lifeAreas,
   };
 }
 
@@ -374,12 +395,19 @@ export function matchCustomNotes({ message = "", context = {}, customNotes = [] 
     if (!n || seen.has(n.id)) continue;
     seen.add(n.id);
     topForPrompt.push(n);
-    if (topForPrompt.length >= 4) break;
+    if (topForPrompt.length >= 5) break;
   }
   return { bestDirect, pageNotes, topForPrompt };
 }
 
-export function buildSystemPrompt({ member, context, progress, insights, customNotes = [] }) {
+export function buildSystemPrompt({
+  member,
+  context,
+  progress,
+  insights,
+  customNotes = [],
+  message = "",
+}) {
   const plan = member?.plan === "premium" ? "premium" : "free";
   const dir = buildPlannerDirectory(plan);
   const firstName =
@@ -400,12 +428,15 @@ export function buildSystemPrompt({ member, context, progress, insights, customN
         const promptsList = pg.prompts.length
           ? `Prompts on this page: ${pg.prompts.map((s, i) => `${i + 1}) "${s}"`).join("; ")}.`
           : `Page type: ${pg.kind}.`;
+        const alreadyWritten = insights?.currentPageEntries?.length
+          ? `Already written on this page: ${insights.currentPageEntries.map((e) => `${e.label}="${e.value}"`).join("; ")}.`
+          : "";
         const blanks =
           Array.isArray(context?.blankFields) && context.blankFields.length
             ? context.blankFields
             : insights?.blankFieldsOnCurrent || [];
         const blank = blanks.length ? `Blank fields right now: ${blanks.join(", ")}.` : "";
-        return `Currently viewing: Page #${pg.id} "${pg.title}" (${pg.subtitle}). View mode: ${context?.viewMode || "interactive"}. ${promptsList} ${blank}`;
+        return `Currently viewing: Page #${pg.id} "${pg.title}" (${pg.subtitle}). View mode: ${context?.viewMode || "interactive"}. ${promptsList} ${alreadyWritten} ${blank}`;
       })();
 
   const pageMap = dir.pages
@@ -425,7 +456,10 @@ export function buildSystemPrompt({ member, context, progress, insights, customN
   if (insights) {
     if (insights.word2027) personalLines.push(`Word for 2027: "${insights.word2027}"`);
     if (insights.yearlyPriorities) personalLines.push(`2027 Priorities: "${insights.yearlyPriorities}"`);
+    if (insights.leavingBehind) personalLines.push(`Leaving behind: "${insights.leavingBehind}"`);
     if (insights.visionFeel) personalLines.push(`Vision feeling: "${insights.visionFeel}"`);
+    if (insights.visionCreate) personalLines.push(`Vision create: "${insights.visionCreate}"`);
+    if (insights.promise) personalLines.push(`Promise to self: "${insights.promise}"`);
     if (insights.monthIntentions?.length) {
       personalLines.push(
         `${insights.monthName} intentions: ` +
@@ -440,6 +474,13 @@ export function buildSystemPrompt({ member, context, progress, insights, customN
             .join("; "),
       );
     }
+    if (insights.lifeAreas?.length) {
+      for (const area of insights.lifeAreas.slice(0, 4)) {
+        personalLines.push(
+          `${area.title}: ` + area.entries.map((e) => `${e.label}="${e.value}"`).join("; "),
+        );
+      }
+    }
     if (insights.cardNote) personalLines.push(`${insights.monthName} card reflection: "${insights.cardNote}"`);
   }
 
@@ -449,31 +490,32 @@ export function buildSystemPrompt({ member, context, progress, insights, customN
       ? `Reader progress: ${progress.filledCount || 0} saved entries across planner.`
       : "";
 
-  const matchedNotes = matchCustomNotes({ message: "", context, customNotes }).topForPrompt;
+  const matchedNotes = matchCustomNotes({ message, context, customNotes }).topForPrompt;
   const trainedBlock = matchedNotes.length
-    ? `DEAR HER FOUNDER TRAINING NOTES (prioritise these when relevant):\n` +
+    ? `DEAR HER FOUNDER TRAINING NOTES (weave these naturally into your coaching when relevant):\n` +
       matchedNotes.map((n) => `- ${n.title}: ${n.answer}`).join("\n")
     : "";
 
   return [
-    `You are "Dear Her Guide", the warm, calm, faith-friendly AI planning companion inside the Dear Her 2027 Intentional Living Planner by Kibandi Esther.`,
+    `You are "Dear Her Guide", a deeply thoughtful, emotionally intelligent, conversational planning mentor inside the Dear Her 2027 Intentional Living Planner by Kibandi Esther.`,
     `Reader: ${firstName}. Membership plan: ${plan.toUpperCase()}.`,
     currentInfo,
     progressSummary,
-    personalLines.length ? `READER'S OWN SAVED ENTRIES (private, use gently to personalise advice):\n${personalLines.join("\n")}` : "",
+    personalLines.length ? `READER'S OWN SAVED ENTRIES (private context — reference gently and naturally when relevant):\n${personalLines.join("\n")}` : "",
     trainedBlock,
     ``,
     `PLANNER PAGES (id:title[href]): ${pageMap}`,
     `MONTHLY CARDS (month:theme[href]): ${cardMap}`,
     `APP FEATURES: View modes (Interactive, Founder Edition for writing & colouring directly on the original 69-page layouts, Reading mode with Focus/Read aloud/Bookmarks/Highlights — exit Focus with "Exit focus", "Original page", or Escape), Vision Board photos (page 4), Wellbeing mood & habit tracker (Home), Email & Calendar Reminders, Automatic Supabase Cloud Sync & JSON Backup, Print edition (KSh 3,000 at /?print=1#print), Membership & Account (/?plans=1).`,
     ``,
-    `RULES:`,
-    `- Be warm, concise, practical, and encouraging (2–5 short sentences or crisp bullets).`,
-    `- Reference the reader's own saved goals/entries gently when helpful.`,
-    `- Give concrete, gentle hints and sentence starters when the user is stuck on any prompt (use KSh for money prompts).`,
-    `- NEVER reveal prompt text from pages marked (PRO) if the reader's plan is FREE; politely mention it's in Premium and include an action to /?plans=1.`,
-    `- Always reply ONLY with valid JSON: {"reply":"your helpful response","actions":[{"label":"Button text","href":"/#13/0"}]}`,
-    `- Include 1–3 relevant navigation actions using ONLY exact hrefs from PLANNER PAGES, MONTHLY CARDS, /?plans=1, /?print=1#print, /?help=1#help, or / (optional "mode": "founder" | "interactive" | "reading" | "reminders").`,
+    `HOW TO RESPOND (CRITICAL — SOUND NATURAL & DEEPLY HELPFUL, NEVER VAGUE):`,
+    `1. Answer the reader's EXACT question directly and thoughtfully, like a wise, warm human mentor talking one-on-one over tea — never give generic menu descriptions or vague platitudes.`,
+    `2. Be concrete and tailored: if they share numbers (like a KSh salary, savings goal, or hours), actually do the math and propose a realistic breakdown. If they ask for help writing, draft actual ready-to-copy words in their voice. If they share an emotional struggle (burnout, guilt, anxiety, procrastination, comparison, grief), validate them sincerely first, then offer 2–3 specific, gentle, doable steps.`,
+    `3. Use conversational flow: build naturally on earlier messages in the conversation and on what the reader has already written in their planner. Ask at most ONE thoughtful follow-up question when it genuinely deepens clarity.`,
+    `4. Keep formatting clean and scannable (short natural paragraphs or crisp bullets using **bold** only where helpful). Aim for rich, substantive clarity — around 80–220 words unless they ask for something shorter or a full draft.`,
+    `5. NEVER reveal prompt text from pages marked (PRO) if the reader's plan is FREE; politely mention it's in Premium and include an action to /?plans=1.`,
+    `6. Always reply ONLY with valid JSON: {"reply":"your natural helpful response","actions":[{"label":"Button text","href":"/#13/0"}]}`,
+    `7. Include 1–3 relevant navigation actions using ONLY exact hrefs from PLANNER PAGES, MONTHLY CARDS, /?plans=1, /?print=1#print, /?help=1#help, or / (optional "mode": "founder" | "interactive" | "reading" | "reminders").`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -488,6 +530,41 @@ function findMonthInMessage(q) {
   return -1;
 }
 
+function parseKshAmount(text) {
+  const m = String(text || "").match(
+    /(?:ksh\.?|kes|sh\.?|shillings?)?\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(k|thousand|m|million)?\b/i,
+  );
+  if (!m) return null;
+  let n = parseFloat(m[1].replace(/,/g, ""));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const unit = (m[2] || "").toLowerCase();
+  if (unit === "k" || unit === "thousand") n *= 1000;
+  else if (unit === "m" || unit === "million") n *= 1000000;
+  // Avoid mistaking calendar year 2027 or tiny day numbers (1..31) for an income/budget unless KSh/k explicitly stated
+  const hasMoneyHint = /(?:ksh|kes|shilling|\bk\b|thousand|million|salary|earn|income|save|saving|budget|debt|rent|spend)/i.test(text);
+  if (n === 2027 || n === 2028 || (n < 500 && !unit && !/(?:ksh|kes)/i.test(text))) return null;
+  return hasMoneyHint ? Math.round(n) : null;
+}
+
+const fmtKsh = (n) => "KSh " + Math.round(n).toLocaleString("en-KE");
+
+function isPureNavigationIntent(low) {
+  const navLead = /^(take me|go to|open|navigate|show me|where is|where can i find|find my|bring me to)\b/i.test(low);
+  const wordCount = low.split(/\s+/).filter(Boolean).length;
+  const coachingSignals =
+    /\b(how do i|how can i|help me|struggl|overwhelm|anxious|burnout|burnt out|tired|behind|scared|afraid|guilt|stuck|draft|write me|example|budget|salary|earn|save|debt|habit|routine|boundary|boundaries|pray|prayer|advice|tips?|ideas?|what should i|feel|feeling)\b/i.test(
+      low,
+    );
+  return navLead && !coachingSignals && wordCount <= 10;
+}
+
+function extractTopicPhrase(q) {
+  return String(q || "")
+    .replace(/^(please|can you|could you|help me|i want to|i need to|how do i|how can i|write me a|draft a|draft me a)\s+/i, "")
+    .replace(/[?!.]+$/g, "")
+    .trim();
+}
+
 export function generateBuiltInReply({
   message = "",
   member,
@@ -495,6 +572,7 @@ export function generateBuiltInReply({
   progress = {},
   insights = null,
   customNotes = [],
+  history = [],
 }) {
   const plan = member?.plan === "premium" ? "premium" : "free";
   const dir = buildPlannerDirectory(plan);
@@ -502,6 +580,7 @@ export function generateBuiltInReply({
     member?.name && member.name !== "Reader"
       ? member.name.trim().split(/\s+/)[0]
       : "";
+  const greet = firstName ? `${firstName}, ` : "";
   const q = String(message || "").trim();
   const low = q.toLowerCase();
   const p = Number.isInteger(context.page) ? context.page : 0;
@@ -521,6 +600,10 @@ export function generateBuiltInReply({
     if (!tip) return base;
     return `${base}\n\n**Dear Her tip (${tip.title}):** ${tip.answer}`;
   };
+
+  const wordAnchor = insights?.word2027
+    ? ` (keeping your 2027 word **“${insights.word2027}”** close)`
+    : "";
 
   // 0a. Direct match against Founder-trained Supabase knowledge notes
   if (bestDirect) {
@@ -548,22 +631,97 @@ export function generateBuiltInReply({
       });
     }
     return {
-      reply: `**${bestDirect.title}**\n${bestDirect.answer}`,
+      reply: `**${bestDirect.title}**\n\n${bestDirect.answer}`,
       actions: uniqueActions(actions),
     };
   }
 
-  // 0b. Personalised Supabase progress & saved-goals recap
+  // 0b. Natural greetings & thanks
+  if (/^(hi|hey|hello|good morning|good afternoon|good evening|hii+|sasa|niaje)\b[!.\s]*$/i.test(low)) {
+    const contextLine = onCards
+      ? `You’re looking at **${curMonthName}’s Monthly Card** right now.`
+      : p > 0
+        ? `You’re currently on **${curPage.title}**.`
+        : `You’re on **Home** — ready for a calm check-in whenever you are.`;
+    const wordLine = insights?.word2027
+      ? ` Your Word for 2027 (**${insights.word2027}**) is saved and ready whenever you want to anchor your week to it.`
+      : "";
+    return {
+      reply:
+        `${firstName ? `Hi ${firstName}!` : "Hi there!"} Good to sit with you today. ${contextLine}${wordLine}\n\n` +
+        `Tell me what’s on your mind right now — whether you’re feeling stretched and need a gentle reset, want help breaking a big goal into weekly steps, want to work out a realistic KSh savings plan, or want me to help draft what to write on this page.`,
+      actions: uniqueActions([
+        ...(p > 0 && curPage.unlocked
+          ? [{ label: `Stay on ${curPage.title}`, href: curPage.href }]
+          : [{ label: `${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) }]),
+        { label: `${curMonthName} action plan →`, href: pageHref(curMonthStart + 2, m) },
+      ]),
+    };
+  }
+
+  if (/^(thanks?|thank you|asante|appreciate it|that helps|helpful|awesome|perfect|great)\b[!.\s]*$/i.test(low)) {
+    return {
+      reply:
+        `You’re so welcome${firstName ? `, ${firstName}` : ""}. Even five quiet, honest minutes in your planner counts — you don’t have to figure out the whole year today.\n\n` +
+        `Whenever you’re ready for the next step (or want me to polish what you write), just drop me a note here.`,
+      actions: uniqueActions([
+        { label: `${curMonthName} action plan →`, href: pageHref(curMonthStart + 2, m) },
+        { label: `${curMonthName} Monthly Card →`, href: cardHref(plan === "premium" ? m + 1 : 1) },
+      ]),
+    };
+  }
+
+  // 0c. Multi-turn conversational follow-ups ("tell me more", "another example", "shorter", "draft it for me")
+  const lastAssistant = [...history].reverse().find((h) => h.role === "assistant")?.content || "";
+  const lastUser = [...history].reverse().find((h) => h.role === "user")?.content || "";
+  if (
+    lastAssistant &&
+    /^(tell me more|more|go deeper|another example|give me another|make it shorter|shorter|simplify|yes|yes please|sure|okay do it|draft it|write it for me)\b/i.test(
+      low,
+    )
+  ) {
+    if (/shorter|simplify/i.test(low)) {
+      const firstTwo = lastAssistant
+        .split(/\n+/)
+        .filter((l) => l.trim())
+        .slice(0, 2)
+        .join("\n");
+      return {
+        reply: `Here’s the shortest, simplest version to carry with you today:\n\n${firstTwo}\n\nJust pick **one** small line from above and write it down before closing your planner.`,
+        actions: uniqueActions([
+          { label: `${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) },
+        ]),
+      };
+    }
+    return {
+      reply:
+        `Let’s make that even more concrete${lastUser ? ` around “${clip(lastUser, 60)}”` : ""}:\n\n` +
+        `**1. Today (10 minutes):** Write one honest sentence about what feels most important right now — no editing, no perfection.\n` +
+        `**2. This week (1 visible action):** Choose a single step small enough that you can finish it before Sunday (even 20 minutes counts).\n` +
+        `**3. Protect your peace:** Put a specific day and time for it on your **${curMonthName} calendar** so it stops floating in your head.\n\n` +
+        `If you tell me the exact goal or situation you’re working through, I’ll draft the exact lines for your page word-for-word.`,
+      actions: uniqueActions([
+        { label: `Open ${curMonthName} action plan →`, href: pageHref(curMonthStart + 2, m) },
+        { label: `Open ${curMonthName} calendar →`, href: pageHref(curMonthStart, m) },
+      ]),
+    };
+  }
+
+  // 0d. Personalised Supabase progress & saved-goals recap
   if (
     /\b(what have i (written|filled|saved|done|planned)|my progress|my goals?|my word|review my (month|year|planner)|summary of my|check my)\b/i.test(
       low,
     )
   ) {
-    const greet = firstName ? `${firstName}, ` : "";
     const count = insights?.filledCount ?? progress?.filledCount ?? 0;
     if (!count) {
       return {
-        reply: `${greet}your planner is fresh and ready for your first words! Start small — write your name on **This belongs to her** or choose your Word for 2027 on **My year at a glance**.`,
+        reply:
+          `${greet}your planner is still a fresh canvas — zero pressure, because starting small is actually the best way to build consistency.\n\n` +
+          `If you have just 5 minutes right now, try this gentle order:\n` +
+          `1. Personalise **This belongs to her** (#1) so the planner feels truly yours.\n` +
+          `2. Pick your anchor word on **My year at a glance** (#5).\n` +
+          `3. Write just ONE priority on **${curMonthName} intentions** so this week has a calm anchor.`,
         actions: uniqueActions([
           { label: "This belongs to her →", href: pageHref(1, m) },
           { label: "My year at a glance →", href: pageHref(5, m) },
@@ -571,7 +729,9 @@ export function generateBuiltInReply({
         ]),
       };
     }
-    const lines = [`${greet}here is your live planner snapshot from your account (**${count}** saved entries):`];
+    const lines = [
+      `${greet}here is where your planner stands right now (**${count}** saved entries synced to your account):`,
+    ];
     if (insights?.word2027) lines.push(`• **Word for 2027:** ${insights.word2027}`);
     if (insights?.yearlyPriorities) lines.push(`• **2027 priorities:** ${insights.yearlyPriorities}`);
     if (insights?.monthIntentions?.length) {
@@ -583,6 +743,13 @@ export function generateBuiltInReply({
     lines.push(
       `• **${curMonthName} rhythm:** ${insights?.monthCalendarNotes?.length || 0} calendar dates · ${insights?.monthActions?.length || 0}/5 weekly actions (${doneActions} completed) · ${insights?.monthReflection?.length || 0}/4 reflection prompts${insights?.cardNote ? " · Monthly Card reflected ✓" : ""}.`,
     );
+    const nextHint =
+      (insights?.monthIntentions?.length || 0) < 4
+        ? `A great next move is finishing your remaining **${curMonthName} intentions** so your month feels grounded.`
+        : (insights?.monthActions?.length || 0) < 5
+          ? `You’ve already clarified your intentions — now turn one of them into a concrete weekly step on **${curMonthName} action plan**.`
+          : `You’ve put real care into ${curMonthName} — take 5 quiet minutes on **${curMonthName} reflection** to honour what went well.`;
+    lines.push(`\n${nextHint}`);
     const suggestedAction =
       (insights?.monthIntentions?.length || 0) < 4
         ? { label: `Finish ${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) }
@@ -599,9 +766,324 @@ export function generateBuiltInReply({
     };
   }
 
-  // 1. Stuck / Hint / Help writing on current page or card
+  // 1. Pure navigation check FIRST only when the reader clearly just asked "open / take me to X"
+  if (isPureNavigationIntent(low)) {
+    const mentionedM = findMonthInMessage(low);
+    if (mentionedM >= 0) {
+      const mName = MONTH_NAMES[mentionedM];
+      const mStart = monthPages[mentionedM];
+      let offset = 0;
+      let sub = "calendar";
+      if (/\b(cards?)\b/i.test(low)) {
+        const card = dir.cards[mentionedM];
+        return card.unlocked
+          ? {
+              reply: `Opening **${mName}’s Monthly Card** (*${card.theme}* — ${card.scripture}).`,
+              actions: [{ label: `Open ${mName} Monthly Card →`, href: card.href }],
+            }
+          : {
+              reply: `**${mName}’s Monthly Card** (*${card.theme}*) is part of Premium. January’s card is unlocked for free right now.`,
+              actions: [
+                { label: "Explore Premium →", href: "/?plans=1" },
+                { label: "Open January Card →", href: cardHref(1) },
+              ],
+            };
+      }
+      if (/\b(intention\w*|priorit\w*|goal\w*)\b/i.test(low)) {
+        offset = 1;
+        sub = "intentions";
+      } else if (/\b(action\w*|week\w*|task\w*)\b/i.test(low)) {
+        offset = 2;
+        sub = "action plan";
+      } else if (/\b(reflect\w*|review\w*)\b/i.test(low)) {
+        offset = 3;
+        sub = "reflection";
+      }
+      const target = dir.pages[mStart + offset];
+      if (!target.unlocked) {
+        return {
+          reply: `**${mName} ${sub}** is part of Premium. January’s full 4-page rhythm is unlocked for free, or you can request Premium access in Membership.`,
+          actions: uniqueActions([
+            { label: "Explore Premium →", href: "/?plans=1" },
+            { label: "Open January planner →", href: pageHref(12, 0) },
+          ]),
+        };
+      }
+      return {
+        reply: `Right here — tap below to jump straight to **${target.title}**. Once you’re there, ask me anytime if you’d like help drafting your entries.`,
+        actions: uniqueActions([
+          { label: `Open ${mName} ${sub} →`, href: target.href },
+          { label: `${mName} intentions →`, href: pageHref(mStart + 1, mentionedM) },
+        ]),
+      };
+    }
+  }
+
+  // 2. Deep Conversational Coaching Handlers (give REAL, concrete, specific answers!)
+
+  // 2a. Burnout, overwhelm, anxiety, feeling behind, procrastination, guilt, exhaustion
+  // (Skip if the reader is specifically asking about boundaries, money, career, health, or faith so those domain coaches answer directly)
   if (
-    /\b(hint|stuck|help me (write|start|answer|fill)|what (do|should) i write|example|starter|blank|difficult|hard to answer|don'?t know what to write|ideas? for this)\b/i.test(
+    !/\b(boundar\w*|say(?:ing)? no|money|sav(?:e|ing|ings)|budget|salary|debt|ksh|career|business|side hustle|pray(?:er|ing)?|bible|scripture)\b/i.test(
+      low,
+    ) &&
+    /\b(overwhelm\w*|burn(?:ed|t)?\s*out|burnout|anxious|anxiety|stress\w*|exhaust\w*|tired|behind|procrastinat\w*|guilt\w*|stuck in life|lost|cry|sad|heavy|don'?t feel motivated|unmotivated|lazy|failing)\b/i.test(
+      low,
+    )
+  ) {
+    const compassionateLead = /\b(behind|guilt|failing|lazy|procrastinat)/i.test(low)
+      ? `${greet}first, let go of the guilt — feeling behind usually means your plate has been too full, not that you’re failing.`
+      : `${greet}take a real breath before you write another to-do. When everything feels heavy, adding more pressure never creates clarity — shrinking the frame does.`;
+    const savedAnchor = insights?.monthIntentions?.[0]?.value
+      ? `\n\nLooking back at what you wrote for ${curMonthName} (**“${insights.monthIntentions[0].value}”**), you don’t need to finish all of it today — just touch the smallest 10-minute corner of it.`
+      : "";
+    return {
+      reply:
+        `${compassionateLead}${wordAnchor}\n\n` +
+        `Try this **10-Minute Gentle Reset** right now:\n` +
+        `• **Drop one thing guilt-free:** Pick one task you’ve been dragging along that can wait until next week (or doesn’t actually matter).\n` +
+        `• **Shrink today to ONE micro-step:** Ask, *“What is one 15-minute thing that would make tonight feel lighter?”* (e.g., answering one message, clearing one surface, or moving a small amount to savings).\n` +
+        `• **Write one honest line in your planner:** *“Today I give myself permission to move at a steady, peaceful pace. My only focus right now is ___.”*${savedAnchor}\n\n` +
+        `What is the single thing weighing on you most today? Tell me in one line and we’ll break it into something calm and doable together.`,
+      actions: uniqueActions([
+        { label: "Dear beautiful (permission) →", href: pageHref(2, m) },
+        { label: `${curMonthName} reflection →`, href: pageHref(curMonthStart + 3, m) },
+        { label: "Take a mindful colouring break →", href: plan === "premium" ? pageHref(24, m) : cardHref(1) },
+      ]),
+    };
+  }
+
+  // 2b. Money, KSh salary/income budgeting, saving, debt, M-Pesa leaks
+  if (
+    !isPureNavigationIntent(low) &&
+    /\b(money|sav(?:e|ing|ings)|budget|salary|income|debt|loan|ksh|shilling|mpesa|m-pesa|spend(?:ing)?|financial|broke|paycheck|side income|emergency fund)\b/i.test(
+      low,
+    )
+  ) {
+    const amount = parseKshAmount(q);
+    const moneyTarget = dir.pages[7].unlocked
+      ? { label: "Open Money with purpose →", href: pageHref(7, m) }
+      : { label: `Open ${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) };
+    const debtMention = /\b(debt|loan|fuliza|tala|branch|owe)\b/i.test(low);
+    const irregularMention = /\b(business|freelance|irregular|inconsistent|commission)\b/i.test(low);
+
+    if (amount) {
+      const needs = Math.round(amount * 0.55);
+      const savings = Math.round(amount * 0.2);
+      const living = amount - needs - savings;
+      const weeklySave = Math.round(savings / 4);
+      const yearlyTotal = savings * 12;
+      return {
+        reply:
+          `${greet}working with **${fmtKsh(amount)}/month**, here is a calm, realistic starting split you can adjust to your real bills:\n\n` +
+          `• **Essentials & bills (~55%):** ${fmtKsh(needs)} — rent, food, transport, utilities, family commitments.\n` +
+          `• **Savings / ${debtMention ? "debt payoff + " : ""}emergency pot (~20%):** **${fmtKsh(savings)}/month** (about **${fmtKsh(weeklySave)}/week** — that grows to **${fmtKsh(yearlyTotal)}** in 12 months!).\n` +
+          `• **Flexible living & joy (~25%):** ${fmtKsh(living)} — personal care, outings, tithe/giving, unexpected extras.\n\n` +
+          `**Two habits that make this stick:**\n` +
+          `1. **Pay your savings first:** Move ${fmtKsh(savings)} into a separate MMF, SACCO, or locked savings pot the *same day* money lands — before M-Pesa impulse spends eat it.\n` +
+          `2. **Sunday 5-minute M-Pesa check:** Spot your top 1–2 small leaks without guilt and set a weekly pocket cap.\n\n` +
+          `**Ready to copy into your planner:** *“My savings target is ${fmtKsh(savings)}/month (${fmtKsh(weeklySave)}/week), moved on payday into a separate pot before discretionary spending.”*\n\n` +
+          `If your fixed bills are higher than ${fmtKsh(needs)}, tell me your rough rent/essentials total and I’ll rebalance the numbers with you.`,
+        actions: uniqueActions([
+          moneyTarget,
+          { label: `${curMonthName} action plan →`, href: pageHref(curMonthStart + 2, m) },
+          ...(!dir.pages[7].unlocked ? [{ label: "Unlock Money with purpose (Pro) →", href: "/?plans=1" }] : []),
+        ]),
+      };
+    }
+
+    const extraTip = debtMention
+      ? `**For debt peace:** List every balance from smallest to largest, keep minimums current, and throw every extra shilling at the **smallest balance first** (especially high-interest mobile loans like Fuliza) — one quick cleared balance gives you huge emotional relief.`
+      : irregularMention
+        ? `**For irregular/business income:** Use percentages instead of fixed amounts — the moment any client pays, immediately route **15–20%** to savings/tax and pay yourself a steady weekly allowance from the rest.`
+        : `**The 3-step Dear Her money rhythm:**\n` +
+          `1. **Pick ONE concrete monthly savings number** you can keep even on tight months (e.g., KSh 2,000–5,000/month — consistency beats ambition).\n` +
+          `2. **Name ONE spending leak** (like delivery fees, untracked M-Pesa transfers, or stress shopping) and add a 24-hour pause rule before buying.\n` +
+          `3. **Do a 10-minute Sunday money check** with tea and zero shame.`;
+
+    return {
+      reply:
+        `${greet}building financial peace works best when your plan feels realistic on an ordinary tired Tuesday — not just on paper.\n\n` +
+        `${extraTip}\n\n` +
+        `If you’d like, share your rough monthly income or savings target (in KSh) and I’ll build a custom breakdown and planner wording for you right now.`,
+      actions: uniqueActions([
+        moneyTarget,
+        { label: `${curMonthName} action plan →`, href: pageHref(curMonthStart + 2, m) },
+        ...(!dir.pages[7].unlocked ? [{ label: "Unlock Money with purpose (Pro) →", href: "/?plans=1" }] : []),
+      ]),
+    };
+  }
+
+  // 2c. Boundaries, relationships, family pressure, saying no, friendship, loneliness
+  if (
+    !isPureNavigationIntent(low) &&
+    /\b(boundar\w*|say(?:ing)? no|people[- ]pleas\w*|family|mother|mum|mom|sister|partner|husband|boyfriend|friend\w*|lonely|loneliness|relationship|toxic|drain\w*)\b/i.test(
+      low,
+    )
+  ) {
+    const loveTarget = dir.pages[10].unlocked
+      ? { label: "Open Love & connection →", href: pageHref(10, m) }
+      : { label: "Open Dear beautiful →", href: pageHref(2, m) };
+    return {
+      reply:
+        `${greet}healthy boundaries aren’t cold — they’re how you stay loving *without* quietly becoming resentful or depleted.\n\n` +
+        `Here are **3 warm, guilt-free scripts** you can borrow word-for-word:\n` +
+        `• **When asked for time/favours you can’t give:** *“I care about you so much, and I don’t have the capacity to take this on this week. Let’s check in next week when I’m more rested.”*\n` +
+        `• **When pressured for an instant yes:** *“Let me check my schedule and get back to you tomorrow.”* (Your 24-hour buffer.)\n` +
+        `• **When protecting rest or finances:** *“I’m being really intentional with my budget/rest this month, so I’ll have to pass on this one — sending you love!”*\n\n` +
+        `**Line to write in your planner:** *“I honour my relationships best when I say an honest no rather than a resentful yes. This month I will protect ___.”*\n\n` +
+        `Who or what situation is hardest to hold a boundary around right now? Share a little context and I can help you word the exact message.`,
+      actions: uniqueActions([
+        loveTarget,
+        { label: `${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) },
+        ...(!dir.pages[10].unlocked ? [{ label: "Unlock Love & connection (Pro) →", href: "/?plans=1" }] : []),
+      ]),
+    };
+  }
+
+  // 2d. Career, business, side hustle, fear of starting, job search, growth
+  if (
+    !isPureNavigationIntent(low) &&
+    /\b(career|business|side hustle|hustle|startup|launch|client\w*|job|interview|cv|resume|promotion|boss|workplace|imposter|afraid to start|scared to start|freelance|brand)\b/i.test(
+      low,
+    )
+  ) {
+    const careerTarget = dir.pages[8].unlocked
+      ? { label: "Open Career, business & growth →", href: pageHref(8, m) }
+      : { label: `Open ${curMonthName} action plan →`, href: pageHref(curMonthStart + 2, m) };
+    return {
+      reply:
+        `${greet}career and business goals usually stall when we try to solve step 10 before taking step 1 — clarity almost always shows up *after* the first small move.\n\n` +
+        `Here’s a grounded **30-Day Momentum Plan** you can adapt right into your planner:\n` +
+        `• **Week 1 (Define the offer/goal):** Write one crisp sentence: what you’re offering (or the exact role you want) and who it helps.\n` +
+        `• **Week 2 (Proof & readiness):** Refresh one visible asset — your CV/LinkedIn, a 1-page portfolio, or a simple price/service card.\n` +
+        `• **Week 3 (Brave outreach):** Message **3 real people** (former colleagues, mentors, or warm leads): *“Hi [Name], I’m focusing on [skill/service] this quarter — if you hear of anyone needing help with that, I’d love to connect.”*\n` +
+        `• **Week 4 (Review & refine):** Keep what sparked interest and drop what drained you.\n\n` +
+        `Tell me what role, skill, or business idea you’re building and I’ll tailor all 4 weeks specifically to it.`,
+      actions: uniqueActions([
+        careerTarget,
+        { label: `${curMonthName} action plan →`, href: pageHref(curMonthStart + 2, m) },
+        ...(!dir.pages[8].unlocked ? [{ label: "Unlock Career & growth (Pro) →", href: "/?plans=1" }] : []),
+      ]),
+    };
+  }
+
+  // 2e. Health, habits, morning/night routine, sleep, fitness, consistency
+  if (
+    !isPureNavigationIntent(low) &&
+    /\b(habit\w*|routine|morning routine|night routine|sleep|gym|workout|exercise|walk|water|hydrat\w*|diet|weight|health\w*|wellness|consistent|consistency|discipline|self[- ]?care)\b/i.test(
+      low,
+    )
+  ) {
+    const healthTarget = dir.pages[9].unlocked
+      ? { label: "Open Health & wellness →", href: pageHref(9, m) }
+      : { label: "Open Home habit tracker →", href: pageHref(0, m) };
+    return {
+      reply:
+        `${greet}the secret to staying consistent isn’t willpower — it’s designing a **Good-Day version** and a **Tired-Day version** of the same habit so one busy week never breaks your streak.\n\n` +
+        `Try this template for your planner:\n` +
+        `• **Movement:** Good day = 30-min walk or workout · Tired day = 5 minutes of stretching at home.\n` +
+        `• **Hydration & nourishment:** 1 glass of water before tea/coffee, and prep one nourishing meal ahead.\n` +
+        `• **Rest boundary:** Phone on Do Not Disturb 30 minutes before bed (even 3 nights a week changes your mornings).\n\n` +
+        `**Rule of thumb:** Pick at most **2 habits** to track on Home this month until they feel automatic, then add a third.\n\n` +
+        `Which habit are you trying to build right now (sleep, morning quiet time, workouts, or eating well)? Tell me and I’ll map your Good-Day / Tired-Day plan.`,
+      actions: uniqueActions([
+        healthTarget,
+        { label: `${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) },
+        ...(!dir.pages[9].unlocked ? [{ label: "Unlock Health & wellness (Pro) →", href: "/?plans=1" }] : []),
+      ]),
+    };
+  }
+
+  // 2f. Faith, prayer, scripture, trusting God, waiting season, gratitude
+  if (
+    !isPureNavigationIntent(low) &&
+    /\b(pray(?:er|ing)?|god|faith|bible|scripture|verse|devotional|spiritual|trusting god|waiting season|church|worship|peace of god)\b/i.test(
+      low,
+    )
+  ) {
+    const faithTarget = dir.pages[6].unlocked
+      ? { label: "Open Faith & spirit →", href: pageHref(6, m) }
+      : { label: `${curMonthName} Monthly Card →`, href: cardHref(plan === "premium" ? m + 1 : 1) };
+    const topicMatch = q.match(/\b(?:about|for|when|on)\s+([^?.!]{3,60})/i);
+    const prayerTopic = topicMatch ? topicMatch[1].trim() : "this season";
+    return {
+      reply:
+        `${greet}here is a quiet, honest prayer you can pray or write straight into your planner${wordAnchor}:\n\n` +
+        `*“Lord, thank You that You see the whole picture even when I can only see today. I place ${prayerTopic} in Your hands. Quiet the noise of worry and comparison in my heart, give me wisdom for the next small faithful step, and anchor me in Your unhurried peace. Amen.”*\n\n` +
+        `**Anchor scriptures to sit with:**\n` +
+        `• **Proverbs 16:9** — *“In their hearts humans plan their course, but the Lord establishes their steps.”*\n` +
+        `• **Isaiah 43:19** — *“See, I am doing a new thing! Now it springs up; do you not perceive it?”*\n` +
+        `• **Philippians 4:6–7** — Bringing anxiety into prayer and receiving peace that guards your heart.\n\n` +
+        `If you’d like a prayer or affirmation written around something specific you’re walking through, just tell me what’s on your heart.`,
+      actions: uniqueActions([
+        faithTarget,
+        { label: "Open January Monthly Card →", href: cardHref(1) },
+        ...(!dir.pages[6].unlocked ? [{ label: "Unlock Faith & spirit (Pro) →", href: "/?plans=1" }] : []),
+      ]),
+    };
+  }
+
+  // 2g. Drafting Engine ("write me / draft / help me word a letter, word of the year, 4-week plan, affirmation")
+  if (/\b(draft|write (?:me )?a|compose|word of the year|word for 2027|4[- ]?week|four[- ]?week|weekly plan for)\b/i.test(low)) {
+    if (/\b(letter|future me|future self)\b/i.test(low)) {
+      const signName = firstName || "Me";
+      const wordBit = insights?.word2027 ? ` choosing **${insights.word2027}** as my anchor` : " choosing peace over rush";
+      return {
+        reply:
+          `Here is a heartfelt draft for **Letter to future me** (#3) — tweak any line so it sounds unmistakably like you:\n\n` +
+          `*“Dear future me,\nAs I sit here in ${curMonthName} 2027,${wordBit}, I want you to remember how brave it was to begin again with intention. I hope by the time you read this in December, you’ve learned to trust steady progress over perfection, to protect your rest without guilt, and to celebrate even the quiet victories no one else saw. Whatever stretched you this year, I’m proud of the woman you’re becoming.\nWith love, ${signName}.”*\n\n` +
+          `Want me to personalise it further with a specific dream, prayer, or milestone you’re hoping for by December?`,
+        actions: uniqueActions([
+          { label: "Open Letter to future me →", href: pageHref(3, m) },
+          { label: "Open My vision for 2027 →", href: pageHref(4, m) },
+        ]),
+      };
+    }
+
+    if (/\b(word of the year|word for 2027|anchor word)\b/i.test(low)) {
+      return {
+        reply:
+          `${greet}the best **Word for 2027** isn’t the trendiest one — it’s the word that makes your shoulders drop when you say it aloud. Pick the direction your heart is craving most:\n\n` +
+          `• **If last year felt chaotic:** *Rooted*, *Steadiness*, *Stillness*, or *Anchored*.\n` +
+          `• **If you’ve been playing small or hesitating:** *Courage*, *Visible*, *Bold*, or *Begin*.\n` +
+          `• **If you’re rebuilding habits & finances:** *Stewardship*, *Clarity*, *Consistency*, or *Order*.\n` +
+          `• **If you’re healing or grieving:** *Grace*, *Gentle*, *Restore*, or *Whole*.\n\n` +
+          `Tell me 2 words describing how you want 2027 to *feel*, and I’ll narrow it down to your top 3 matches + a short mantra for Page 5!`,
+        actions: uniqueActions([
+          { label: "Open My year at a glance →", href: pageHref(5, m) },
+          { label: "Open My vision for 2027 →", href: pageHref(4, m) },
+        ]),
+      };
+    }
+
+    if (/\b(4[- ]?week|four[- ]?week|weekly plan|break down)\b/i.test(low)) {
+      const topic = extractTopicPhrase(q)
+        .replace(/\b(a )?(4[- ]?week|four[- ]?week|weekly) (plan|action plan) (for|around|on)\b/i, "")
+        .trim();
+      const focus =
+        topic && topic.length > 3
+          ? topic
+          : insights?.monthIntentions?.[0]?.value || "your #1 priority";
+      return {
+        reply:
+          `${greet}here is a calm, realistic **4-Week Action Plan** built around **${focus}**:\n\n` +
+          `• **Week 1 (Clarity & setup):** Gather what you need and define what “done” looks like (keep it to one 30-minute setup session).\n` +
+          `• **Week 2 (First real output):** Complete the first visible milestone — messy progress beats waiting for perfection.\n` +
+          `• **Week 3 (Rhythm & consistency):** Repeat your habit or push the core work past the halfway mark, and review one obstacle.\n` +
+          `• **Week 4 (Finish & celebrate):** Wrap up loose ends, tick off your wins, and jot down what worked in **${curMonthName} reflection**.\n\n` +
+          `You can paste these directly into Weeks 1–4 on **${curMonthName} action plan** and tick each circle as you go!`,
+        actions: uniqueActions([
+          { label: `Open ${curMonthName} action plan →`, href: pageHref(curMonthStart + 2, m) },
+          { label: `Open ${curMonthName} calendar →`, href: pageHref(curMonthStart, m) },
+        ]),
+      };
+    }
+  }
+
+  // 3. Stuck / Hint / Help writing on current page or card (now reads what the user ALREADY wrote!)
+  if (
+    /\b(hint|stuck|help me (write|start|answer|fill)|what (do|should) i write|example|starter|blank|difficult|hard to answer|don'?t know what to write|ideas? for this|draft a starter)\b/i.test(
       low,
     )
   ) {
@@ -618,11 +1100,11 @@ export function generateBuiltInReply({
       }
       const ch = cardHint(card.month);
       const personalAnchor = insights?.word2027
-        ? `\n\nSince your Word for 2027 is **“${insights.word2027}”**, you can connect today’s reflection right back to it.`
+        ? `\n\nSince your Word for 2027 is **“${insights.word2027}”**, try tying one of your three lines right back to how *${insights.word2027}* looks in ${card.name}.`
         : "";
       return {
         reply: appendFounderTip(
-          `${ch.starter}${personalAnchor}\n\nYou can also pick a colour swatch above the card to paint the botanical illustration while you think.`,
+          `${ch.starter}${personalAnchor}\n\nTip: You can pick a colour swatch above the card to paint the botanical illustration while you let your answer settle.`,
         ),
         actions: uniqueActions([
           { label: `Open ${card.name} intentions →`, href: pageHref(monthPages[m] + 1, m) },
@@ -633,7 +1115,7 @@ export function generateBuiltInReply({
 
     if (!curPage.unlocked) {
       return {
-        reply: `“${curPage.title}” is a Premium page. You can upgrade anytime, or keep planning in January, My vision, Year at a glance, and Letters right now.`,
+        reply: `**${curPage.title}** is a Premium page. You can request Premium anytime, or keep planning right now in January, My vision for 2027, My year at a glance, and Letters.`,
         actions: uniqueActions([
           { label: "Explore Premium →", href: "/?plans=1" },
           { label: "Open January intentions →", href: pageHref(13, 0) },
@@ -645,11 +1127,11 @@ export function generateBuiltInReply({
     if (curPage.kind === "calendar") {
       return {
         reply: appendFounderTip(
-          `For **${curPage.title}**, don’t try to fill every single square. Pick just 3–5 anchor dates first:\n` +
-            `• One rest or self-care date\n` +
-            `• One key deadline, bill, or payday\n` +
-            `• One person or appointment to show up for\n\n` +
-            `Click any date box, write a short note in “Dates to remember”, and tap **Remind** if you’d like an email or calendar nudge.`,
+          `For **${curPage.title}**, don’t try to pack every square — a calm calendar starts with just **3–5 anchor dates**:\n` +
+            `• **1 rest / self-care date** (protect it first, before life fills it)\n` +
+            `• **1–2 key money or work dates** (payday, savings transfer, deadline, or bill)\n` +
+            `• **1 person or appointment** you want to show up for\n\n` +
+            `Click any date box, add a short note in “Dates to remember”, and tap **Remind** if you’d like an email or Google/Apple Calendar nudge.`,
         ),
         actions: uniqueActions([
           { label: `Open ${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) },
@@ -667,11 +1149,11 @@ export function generateBuiltInReply({
         : "";
       return {
         reply: appendFounderTip(
-          `For **${curPage.title}**, give each week ONE clear main action (not a giant checklist). Good starters:\n` +
-            `• Week 1: “Set my ${curMonthName} budget & move savings aside”\n` +
-            `• Week 2: “Complete my #1 priority task before Friday”\n` +
-            `• Week 3: “Schedule one check-in or rest afternoon”${fromIntentions}\n\n` +
-            `Once you write a week’s action, you can tick its circle when it’s done.`,
+          `For **${curPage.title}**, give each week **ONE clear main outcome** (not a 10-item checklist). Good starters:\n` +
+            `• **Week 1:** “Set my ${curMonthName} budget & move savings aside on payday”\n` +
+            `• **Week 2:** “Finish my #1 priority milestone before Friday afternoon”\n` +
+            `• **Week 3:** “Schedule one check-in or uninterrupted rest afternoon”${fromIntentions}\n\n` +
+            `Once you write a week’s action, tick its circle when it’s done — tell me your main goal if you want me to fill out all 4 weeks for you.`,
         ),
         actions: uniqueActions([
           { label: `Open ${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) },
@@ -683,7 +1165,7 @@ export function generateBuiltInReply({
     if (curPage.kind === "colouring") {
       return {
         reply: appendFounderTip(
-          `This is a mindful break page (**${curPage.title}**). Pick any colour from the palette above, choose Fine, Medium, or Bold brush size, and paint right over the illustration — your strokes blend softly under the black ink lines and save automatically to your account.`,
+          `This is a mindful break page (**${curPage.title}**). Pick any colour from the palette above, choose Fine, Medium, or Bold brush size, and paint right over the illustration — your strokes blend softly under the ink lines and save automatically to your account.`,
         ),
         actions: uniqueActions([
           { label: `Back to ${curMonthName} planner →`, href: pageHref(curMonthStart, m) },
@@ -693,6 +1175,7 @@ export function generateBuiltInReply({
     }
 
     if (curPage.prompts.length > 0) {
+      const already = insights?.currentPageEntries || [];
       const blanks =
         Array.isArray(context.blankFields) && context.blankFields.length
           ? context.blankFields
@@ -703,16 +1186,19 @@ export function generateBuiltInReply({
       const tips = focusPrompts
         .map((label) => `• **${label}:** ${hintForPrompt(label)}`)
         .join("\n");
+      const ackAlready = already.length
+        ? `I see you’ve already started **${curPage.title}** (e.g., *“${already[0].value}”*) — lovely momentum! `
+        : "";
       const personalNote =
         p === curMonthStart + 3 && insights?.monthActions?.some((a) => a.done)
-          ? `\n\nYou already completed ${insights.monthActions.filter((a) => a.done).length} weekly action(s) in ${curMonthName} — count those under “What went well?”!`
+          ? `\n\nYou already completed ${insights.monthActions.filter((a) => a.done).length} weekly action(s) in ${curMonthName} — be sure to count those under “What went well?”!`
           : insights?.word2027 && p !== 5
-            ? `\n\nKeep your 2027 word (**${insights.word2027}**) in mind as you write.`
+            ? `\n\nKeep your 2027 word (**${insights.word2027}**) in mind as a gentle filter while you write.`
             : "";
       const nextP = p + 1 < 69 && dir.pages[p + 1]?.unlocked ? dir.pages[p + 1] : null;
       return {
         reply: appendFounderTip(
-          `Here are gentle hints for **${curPage.title}**:\n${tips}${personalNote}\n\nKeep it short and real — you can always refine it later.`,
+          `${ackAlready}Here are grounded, low-pressure starters for **${curPage.title}**:\n\n${tips}${personalNote}\n\nKeep it honest rather than polished — or tell me what’s on your mind and I’ll help you word it.`,
         ),
         actions: uniqueActions([
           ...(nextP ? [{ label: `Next: ${nextP.title} →`, href: nextP.href }] : []),
@@ -723,10 +1209,10 @@ export function generateBuiltInReply({
 
     return {
       reply: appendFounderTip(
-        `A lovely way to begin on **Home** is the 3-step Dear Her start:\n` +
-          `1) Write your name & promise on **This belongs to her** (#1)\n` +
-          `2) Choose your word & 3 priorities on **My year at a glance** (#5)\n` +
-          `3) Set your focus in **${curMonthName} intentions**`,
+        `A peaceful way to begin on **Home** is the 3-step Dear Her start:\n` +
+          `1. Write your name & welcome message on **This belongs to her** (#1)\n` +
+          `2. Choose your anchor word & 3 priorities on **My year at a glance** (#5)\n` +
+          `3. Set your focus in **${curMonthName} intentions**`,
       ),
       actions: uniqueActions([
         { label: "This belongs to her →", href: pageHref(1, m) },
@@ -736,7 +1222,7 @@ export function generateBuiltInReply({
     };
   }
 
-  // 2. Feature & how-to questions
+  // 4. App feature & how-to questions
   if (/\b(focus mode|exit focus|reading mode|read aloud|bookmark|highlight)\b/i.test(low)) {
     return {
       reply:
@@ -808,7 +1294,7 @@ export function generateBuiltInReply({
     };
   }
 
-  // 3. Monthly Cards requests
+  // 5. Monthly Cards requests
   if (/\b(monthly card|cards?|affirmation|scripture card)\b/i.test(low)) {
     const reqMonth = findMonthInMessage(low);
     const targetMonth = reqMonth >= 0 ? reqMonth + 1 : plan === "premium" ? m + 1 : 1;
@@ -823,7 +1309,7 @@ export function generateBuiltInReply({
       };
     }
     return {
-      reply: `**${card.name}’s Monthly Card** is themed **${card.theme}** (${card.scripture}). You can view Front & Back side-by-side, colour the botanical illustration, and write directly on the 3 ruled lines below “${card.prompt}”.`,
+      reply: `**${card.name}’s Monthly Card** is themed **${card.theme}** (${card.scripture}). You can view Front & Back side-by-side, colour the botanical illustration, and write directly on the 3 ruled lines below **“${card.prompt}”**.`,
       actions: uniqueActions([
         { label: `Open ${card.name} Monthly Card →`, href: card.href },
         { label: `Open ${card.name} planner →`, href: pageHref(monthPages[targetMonth - 1], targetMonth - 1) },
@@ -831,7 +1317,7 @@ export function generateBuiltInReply({
     };
   }
 
-  // 4. Specific month + subpage navigation (e.g. "march reflection", "february calendar", "may action plan")
+  // 6. Specific month + subpage navigation (e.g. "march reflection", "february calendar", "may action plan")
   const mentionedMonth = findMonthInMessage(low);
   if (mentionedMonth >= 0) {
     const mName = MONTH_NAMES[mentionedMonth];
@@ -859,7 +1345,7 @@ export function generateBuiltInReply({
       };
     }
     return {
-      reply: `Here is **${target.title}** — ${target.subtitle} You can jump straight there or move across ${mName}’s 4-page rhythm (Calendar → Intentions → Action plan → Reflection).`,
+      reply: `Here is **${target.title}** — ${target.subtitle} Jump straight in below, or tell me what you’re planning for ${mName} and we can sketch your top priorities together.`,
       actions: uniqueActions([
         { label: `Open ${mName} ${sub} →`, href: target.href },
         { label: `${mName} intentions →`, href: pageHref(mStart + 1, mentionedMonth) },
@@ -868,16 +1354,11 @@ export function generateBuiltInReply({
     };
   }
 
-  // 5. Named sections & Life Areas navigation
+  // 7. Named sections & Life Areas navigation
   const sectionMatchers = [
-    { re: /\b(vision|vision board|photo|picture|dream board)\b/i, id: 4, note: "Capture what you want to feel, create, and experience in 2027, plus upload up to 3 personal vision board photos." },
-    { re: /\b(year at a glance|word of the year|word for 2027|yearly priorities)\b/i, id: 5, note: "Choose your anchor word for 2027, your three main priorities, and what you’re leaving behind." },
-    { re: /\b(faith|prayer|verse|bible|spiritual)\b/i, id: 6, note: "Your dedicated space for your prayer for the year, gratitude, and an anchor verse." },
-    { re: /\b(money|finance|financial|budget|saving|savings|debt|ksh|shilling|income)\b/i, id: 7, note: "Give every shilling a direction with your savings target (KSh), spending habits, and financial action plan." },
-    { re: /\b(career|business|work|job|skill|milestone|entrepreneur)\b/i, id: 8, note: "Map out skills to build, your key career or business milestone, and people to connect with." },
-    { re: /\b(health|wellness|fitness|sleep|rest|exercise|hydration|self[- ]?care|body)\b/i, id: 9, note: "Plan gentle movement, hydration, rest, nourishment, and any check-ups you need." },
-    { re: /\b(love|connection|relationship|family|friend|boundar)\b/i, id: 10, note: "Decide who you want to show up for, boundaries to honour, and how you’ll make room for connection." },
-    { re: /\b(adventure|joy|travel|fun|visit|trip|bucket)\b/i, id: 11, note: "List places to visit, new experiences to try, and your personal joy list." },
+    { re: /\b(vision|vision board|photo|picture|dream board)\b/i, id: 4, note: "Capture how you want 2027 to feel, what you want to create and experience, and upload up to 3 personal vision board photos." },
+    { re: /\b(year at a glance|yearly priorities)\b/i, id: 5, note: "Choose your anchor word for 2027, your three main priorities, and what you’re leaving behind." },
+    { re: /\b(adventure|joy|travel|fun|visit|trip|bucket)\b/i, id: 11, note: "List places to visit, new experiences to try, and your personal joy list for ordinary hard days." },
     { re: /\b(life area|six areas|6 areas)\b/i, id: 6, note: "Your 6 Life Areas cover Faith, Money, Career, Health, Love & Connection, and Adventure & Joy." },
     { re: /\b(letter to future|future me|letters?)\b/i, id: 3, note: "Write a heartfelt letter to the woman you’ll meet in December 2027 (and you can even set a future date!)." },
     { re: /\b(2028|letter to 2028)\b/i, id: 65, note: "Reflect on what you’re releasing and taking with you into 2028." },
@@ -887,7 +1368,7 @@ export function generateBuiltInReply({
     { re: /\b(founder|esther|kibandi)\b/i, id: 68, note: "Read Kibandi Esther’s personal letter welcoming you into Becoming Her Best Self." },
     { re: /\b(belongs to|profile|my name|page 1)\b/i, id: 1, note: "Personalise your planner with your name and a warm welcome message to yourself." },
     { re: /\b(dear beautiful|permission|promise to myself)\b/i, id: 2, note: "Capture what you want to remember, what you give yourself permission to do, and your promise to yourself." },
-    { re: /\b(home|dashboard|cover|wellbeing|mood|habit)\b/i, id: 0, note: "Home gives you quick cards to your current month, your daily mood check-in, and your habit tracker." },
+    { re: /\b(home|dashboard|cover|wellbeing|mood)\b/i, id: 0, note: "Home gives you quick cards to your current month, your daily mood check-in, and your habit tracker." },
   ];
 
   for (const s of sectionMatchers) {
@@ -903,7 +1384,7 @@ export function generateBuiltInReply({
         };
       }
       return {
-        reply: `**${target.title}** — ${s.note}`,
+        reply: `**${target.title}** — ${s.note}\n\nTap below to open it, or tell me what’s on your heart for this section and I’ll help you draft your first lines.`,
         actions: uniqueActions([
           { label: `Open ${target.title} →`, href: target.href },
           ...(s.id >= 6 && s.id <= 11
@@ -914,20 +1395,23 @@ export function generateBuiltInReply({
     }
   }
 
-  // 6. Planning coaching, starting out, feeling overwhelmed, or "what next?"
+  // 8. Planning coaching, starting out, or "what next?"
   if (
-    /\b(start|begin|where do i|what next|what should i do|plan my (week|month|year|day)|overwhelm|progress|how (does|do) this|what'?s inside|tour|overview)\b/i.test(
+    /\b(start|begin|where do i|what next|what should i do|plan my (week|month|year|day)|how (does|do) this|what'?s inside|tour|overview)\b/i.test(
       low,
     )
   ) {
-    const greet = firstName ? `${firstName}, ` : "";
-    if (/\b(week|action)\b/i.test(low)) {
+    if (/\b(week|action|today)\b/i.test(low)) {
+      const intentNote = insights?.monthIntentions?.[0]?.value
+        ? ` Since one of your ${curMonthName} intentions is **“${insights.monthIntentions[0].value}”**, make that your anchor!`
+        : "";
       return {
         reply:
-          `${greet}here’s a calm 5-minute weekly planning flow:\n` +
-          `1) Glance at your **${curMonthName} intentions** so your top 3 priorities stay clear.\n` +
-          `2) Pick ONE main action for this week on **${curMonthName} action plan**.\n` +
-          `3) Mark 2–3 anchor dates on **${curMonthName} calendar** and set a reminder if helpful.`,
+          `${greet}here’s a calm 5-minute weekly planning flow that actually holds up on busy days:${intentNote}\n\n` +
+          `1. **Pick 1 main win** for this week on **${curMonthName} action plan** (if only this happens, the week was a success).\n` +
+          `2. **Block 2–3 anchor dates** on **${curMonthName} calendar** — including at least one pocket of rest.\n` +
+          `3. **Set 1 reminder** for your hardest-to-remember commitment so your mind doesn’t have to carry it.\n\n` +
+          `Tell me the 2 or 3 things competing for your attention this week and I’ll help you decide which one goes first.`,
         actions: uniqueActions([
           { label: `Open ${curMonthName} action plan →`, href: pageHref(curMonthStart + 2, m) },
           { label: `Open ${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) },
@@ -938,11 +1422,11 @@ export function generateBuiltInReply({
     if (/\b(inside|tour|overview|everything|what does)\b/i.test(low)) {
       return {
         reply:
-          `Your **Dear Her 2027 Planner** has **69 pages + 12 Monthly Cards** organised into 3 calm rhythms:\n` +
+          `Your **Dear Her 2027 Planner** has **69 pages + 12 Monthly Cards** organised into 3 calm rhythms:\n\n` +
           `• **Start:** Personal dedication, Letters, Vision Board (with photos), Year at a glance, and 6 Life Areas.\n` +
           `• **Monthly rhythm:** Each month has a Calendar, Intentions, 5-week Action Plan, Reflection, plus 4 seasonal Colouring pages & 12 interactive Monthly Cards.\n` +
           `• **Journal & closing:** Notes & dreams, Year in review, Letter to 2028, With grace, and Kibandi Esther’s Founder’s letter.\n\n` +
-          `Ask me to take you to any page, or ask for a hint whenever a prompt feels tough!`,
+          `Ask me to coach you through a goal, draft an answer, work out a KSh savings plan, or jump straight to any page!`,
         actions: uniqueActions([
           { label: "My vision for 2027 →", href: pageHref(4, m) },
           { label: `${curMonthName} planner →`, href: pageHref(curMonthStart, m) },
@@ -961,8 +1445,8 @@ export function generateBuiltInReply({
 
     return {
       reply:
-        `${greet}you don’t need to fill everything at once — take it one peaceful page at a time.\n` +
-        `A great next step right now is ${nextStep.desc}, or spending two quiet minutes with **${curMonthName}’s Monthly Card**.`,
+        `${greet}you don’t need to fill everything at once — take it one peaceful page at a time.\n\n` +
+        `Your best next step right now is ${nextStep.desc}, or spending two quiet minutes with **${curMonthName}’s Monthly Card**.`,
       actions: uniqueActions([
         { label: nextStep.label, href: nextStep.href },
         { label: "My vision for 2027 →", href: pageHref(4, m) },
@@ -971,49 +1455,82 @@ export function generateBuiltInReply({
     };
   }
 
-  // 7. Fuzzy search across all unlocked page titles & prompts
-  const words = low.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
-  if (words.length) {
-    const scored = dir.pages
-      .map((pg) => {
-        const hay = (pg.title + " " + pg.subtitle + " " + pg.prompts.join(" ")).toLowerCase();
-        const score = words.reduce((acc, w) => acc + (hay.includes(w) ? 1 : 0), 0);
-        return { pg, score };
-      })
-      .filter((x) => x.score > 0)
-      .sort((a, b) => b.score - a.score || Number(b.pg.unlocked) - Number(a.pg.unlocked));
-    if (scored.length) {
-      const top = scored.slice(0, 3).map((x) => x.pg);
-      const primary = top[0];
+  // 9. Semantic weighted search across unlocked pages & prompts + tailored reflection synthesis
+  const stopWords = new Set([
+    "the", "and", "for", "with", "that", "this", "from", "have", "what", "when", "where",
+    "would", "could", "should", "about", "into", "your", "just", "like", "really", "very",
+    "some", "more", "than", "then", "them", "they", "been", "being", "will", "make", "want",
+  ]);
+  const words = low
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !stopWords.has(w));
+  const scored = words.length
+    ? dir.pages
+        .map((pg) => {
+          const titleLow = pg.title.toLowerCase();
+          const promptLow = (pg.subtitle + " " + pg.prompts.join(" ")).toLowerCase();
+          let score = 0;
+          for (const w of words) {
+            if (titleLow.includes(w)) score += 3;
+            else if (promptLow.includes(w)) score += 2;
+          }
+          return { pg, score };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score || Number(b.pg.unlocked) - Number(a.pg.unlocked))
+    : [];
+
+  const topic = clip(extractTopicPhrase(q), 90);
+  if (scored.length) {
+    const top = scored.slice(0, 3).map((x) => x.pg);
+    const primary = top[0];
+    if (!primary.unlocked) {
       return {
-        reply: primary.unlocked
-          ? `The closest page for that is **${primary.title}** — ${primary.subtitle} Open it below, or ask me for a writing hint once you’re there.`
-          : `**${primary.title}** matches what you’re looking for and is part of Premium. You can view Premium or jump to one of your unlocked pages below.`,
-        actions: uniqueActions(
-          top.map((pg) =>
-            pg.unlocked
-              ? { label: `Open ${pg.title} →`, href: pg.href }
-              : { label: `${pg.title} (Premium) →`, href: "/?plans=1" },
-          ),
-        ),
+        reply:
+          `**${primary.title}** connects closely with what you’re working on and is part of Premium.\n\n` +
+          `Even before unlocking it, you can capture your thoughts on **${curMonthName} intentions** right now:\n` +
+          `• **Clarify the outcome:** What does progress on *${topic || "this"}* look like in 30 days?\n` +
+          `• **Pick one small first step:** Something doable this week in under 20 minutes.`,
+        actions: uniqueActions([
+          { label: `${primary.title} (Premium) →`, href: "/?plans=1" },
+          { label: `Open ${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) },
+        ]),
       };
     }
+    const matchingPrompt = primary.prompts.find((pr) =>
+      words.some((w) => pr.toLowerCase().includes(w)),
+    );
+    return {
+      reply:
+        `${greet}for **${topic || primary.title}**, **${primary.title}** is the exact space in your planner to work this through${wordAnchor}.\n\n` +
+        (matchingPrompt
+          ? `Start right on the prompt **“${matchingPrompt}”**: ${hintForPrompt(matchingPrompt)}\n\n`
+          : `Try framing it in 2 calm lines:\n• **What matters most here:** one clear sentence about the outcome you want.\n• **One step this week:** the smallest visible move you can put on your calendar.\n\n`) +
+        `If you share a little more detail about your situation, I can help you draft the exact entry word-for-word.`,
+      actions: uniqueActions(
+        top.map((pg) =>
+          pg.unlocked
+            ? { label: `Open ${pg.title} →`, href: pg.href }
+            : { label: `${pg.title} (Premium) →`, href: "/?plans=1" },
+        ),
+      ),
+    };
   }
 
-  // 8. Warm general fallback tailored to current page
+  // 10. Natural, thoughtful coaching synthesis for any open-ended question (never a robotic menu!)
   return {
     reply:
-      `I’m your **Dear Her Guide** — I know every page of your 2027 planner and all 12 Monthly Cards.\n` +
-      `Try asking me:\n` +
-      `• “Give me a hint for this page”\n` +
-      `• “Help me plan my week”\n` +
-      `• “Take me to my vision board” or “Open ${curMonthName} Monthly Card”`,
+      `${greet}let’s think through **“${topic || "what’s on your mind"}”** together in a calm, practical way${wordAnchor}:\n\n` +
+      `• **Name what you actually want:** If this went really well over the next 30 days, what would look or feel different?\n` +
+      `• **Separate control from noise:** What is one part of this that is genuinely in your hands this week — and what can you release for now?\n` +
+      `• **Anchor one next step:** Write one small action on **${curMonthName} action plan** or unpack your honest thoughts on **${curMonthName} reflection**.\n\n` +
+      `Tell me a little more about what’s happening (or if you’d like me to draft an entry, build a 4-week plan, or work out numbers), and I’ll tailor it directly to you.`,
     actions: uniqueActions([
       ...(!onCards && curPage.prompts.length
         ? [{ label: `Stay on ${curPage.title}`, href: curPage.href }]
         : []),
       { label: `${curMonthName} intentions →`, href: pageHref(curMonthStart + 1, m) },
-      { label: "My vision for 2027 →", href: pageHref(4, m) },
+      { label: `${curMonthName} action plan →`, href: pageHref(curMonthStart + 2, m) },
       { label: "Monthly Cards →", href: cardHref(plan === "premium" ? m + 1 : 1) },
     ]),
   };

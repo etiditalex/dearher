@@ -16,6 +16,7 @@ import {
   saveGuideChat,
   saveGuideNote,
 } from "../app/vault.mjs";
+import { detectAIProvider, parseJsonReply } from "../app/ai-provider.mjs";
 
 process.env.DEARHER_DB = ":memory:";
 process.env.DEARHER_STORAGE = "local";
@@ -208,4 +209,98 @@ test("Assistant personalises coaching from saved Supabase planner data, Founder 
   assert.equal(loaded.messages[1].actions[0].href, "/#5/0");
   await clearGuideChat(member.id);
   assert.equal((await loadGuideChat(member.id)).messages.length, 0);
+});
+
+test("Natural conversational coaching handles real-life scenarios, KSh math, drafting, RAG, and multi-provider ML", () => {
+  const pro = { name: "Wanjiku", plan: "premium" };
+
+  // Concrete KSh savings math instead of a vague 1-sentence page blurb
+  const budget = generateBuiltInReply({
+    message: "I earn KSh 60,000 a month and struggle to save, help me plan",
+    member: pro,
+    context: { page: 7, month: 0 },
+  });
+  assert.match(budget.reply, /KSh 60,000/);
+  assert.match(budget.reply, /KSh 12,000/);
+  assert.match(budget.reply, /KSh 3,000/);
+  assert.ok(budget.actions.some((a) => a.href === "/#7/0"));
+
+  // Emotional support / burnout reset
+  const burnout = generateBuiltInReply({
+    message: "I feel burnt out and behind on everything this week",
+    member: pro,
+    context: { page: 14, month: 0 },
+  });
+  assert.match(burnout.reply, /10-Minute Gentle Reset/i);
+  assert.match(burnout.reply, /Drop one thing/i);
+
+  // Word-for-word boundary scripts
+  const boundary = generateBuiltInReply({
+    message: "How do I set boundaries with family without feeling guilty?",
+    member: pro,
+    context: { page: 10, month: 0 },
+  });
+  assert.match(boundary.reply, /scripts/i);
+  assert.match(boundary.reply, /24-hour buffer/i);
+
+  // Actual Letter to Future Me draft
+  const letter = generateBuiltInReply({
+    message: "Draft a letter to my future self for page 3",
+    member: pro,
+    context: { page: 3, month: 0 },
+    insights: { word2027: "Steadiness" },
+  });
+  assert.match(letter.reply, /Dear future me/i);
+  assert.match(letter.reply, /Steadiness/);
+  assert.match(letter.reply, /Wanjiku/);
+
+  // Multi-turn conversational follow-up ("make it shorter")
+  const shorter = generateBuiltInReply({
+    message: "make it shorter",
+    member: pro,
+    context: { page: 7, month: 0 },
+    history: [
+      { role: "user", content: "I earn KSh 60,000" },
+      { role: "assistant", content: "Line one with KSh 12,000 savings.\nLine two with payday transfer.\nLine three extra detail." },
+    ],
+  });
+  assert.match(shorter.reply, /KSh 12,000/);
+
+  // RAG bug fix: keyword-matched founder notes are injected into LLM system prompt
+  const promptWithRAG = buildSystemPrompt({
+    member: pro,
+    context: { page: 0, month: 0 },
+    message: "How do I run an mpesa sunday check?",
+    customNotes: [
+      {
+        id: "n1",
+        title: "M-Pesa Sunday Check",
+        keywords: ["mpesa", "sunday"],
+        page: null,
+        answer: "Review M-Pesa statement every Sunday at 7pm.",
+      },
+    ],
+  });
+  assert.match(promptWithRAG, /M-Pesa Sunday Check/);
+
+  // Multi-provider detection & resilient JSON parsing
+  assert.equal(detectAIProvider({}), null);
+  assert.equal(detectAIProvider({ GROQ_API_KEY: "gsk_test" }).id, "groq");
+  assert.equal(detectAIProvider({ GEMINI_API_KEY: "AIza_test" }).id, "gemini");
+  assert.equal(detectAIProvider({ OPENAI_API_KEY: "sk-test" }).id, "openai");
+  assert.equal(
+    detectAIProvider({
+      DEARHER_AI_BASE_URL: "https://api.together.xyz/v1",
+      DEARHER_AI_API_KEY: "tok",
+    }).id,
+    "custom",
+  );
+  assert.equal(
+    parseJsonReply('```json\n{"reply":"Warm advice","actions":[]}\n```').reply,
+    "Warm advice",
+  );
+  assert.equal(
+    parseJsonReply("Natural plain markdown answer without JSON wrapper").reply,
+    "Natural plain markdown answer without JSON wrapper",
+  );
 });

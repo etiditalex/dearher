@@ -48,8 +48,8 @@ function quickPromptsForContext({ page = 0, month = 0, onCards = false, locked =
     return [
       "Where should I start?",
       "Help me plan this week",
-      "Take me to my vision board",
-      "What’s inside this planner?",
+      "Help me build a realistic KSh savings plan",
+      "I feel overwhelmed — help me reset",
     ];
   }
   if (page === 68) {
@@ -97,12 +97,14 @@ function FormattedReply({ text }) {
     <div className="dhGuideText">
       {lines.map((line, i) => {
         if (!line.trim()) return <div key={i} className="dhGuideGap" />;
-        const parts = line.split(/(\*\*[^*]+\*\*)/g);
+        const parts = line.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
         return (
           <p key={i}>
             {parts.map((part, j) =>
               part.startsWith("**") && part.endsWith("**") ? (
                 <strong key={j}>{part.slice(2, -2)}</strong>
+              ) : part.startsWith("*") && part.endsWith("*") && part.length > 2 ? (
+                <em key={j}>{part.slice(1, -1)}</em>
               ) : (
                 <span key={j}>{part}</span>
               ),
@@ -209,7 +211,7 @@ export default function Assistant({ member, context, progress, onNavigate }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: text,
-          history: messages.slice(-8).map((m) => ({
+          history: messages.slice(-10).map((m) => ({
             role: m.role,
             content: m.content,
           })),
@@ -380,7 +382,7 @@ export default function Assistant({ member, context, progress, onNavigate }) {
                             </>
                           ) : (
                             <>
-                              <Copy aria-hidden="true" /> Copy hint
+                              <Copy aria-hidden="true" /> Copy
                             </>
                           )}
                         </button>

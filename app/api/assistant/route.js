@@ -14,115 +14,7 @@ import {
   generateBuiltInReply,
   sanitizeActions,
 } from "../../assistant-knowledge.mjs";
-
-function parseJsonReply(rawText) {
-  if (!rawText || typeof rawText !== "string") return null;
-  const trimmed = rawText.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1].trim() : trimmed;
-  try {
-    const parsed = JSON.parse(candidate);
-    if (parsed && typeof parsed.reply === "string" && parsed.reply.trim()) {
-      return {
-        reply: parsed.reply.trim().slice(0, 2000),
-        actions: Array.isArray(parsed.actions) ? parsed.actions : [],
-      };
-    }
-  } catch {
-    if (trimmed.length > 0 && !trimmed.startsWith("{")) {
-      return { reply: trimmed.slice(0, 2000), actions: [] };
-    }
-  }
-  return null;
-}
-
-async function callOpenAI(systemPrompt, history, message) {
-  const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key) return null;
-  const model = process.env.DEARHER_AI_MODEL?.trim() || "gpt-4o-mini";
-  const r = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + key,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.55,
-      max_tokens: 450,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        ...history,
-        { role: "user", content: message },
-      ],
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!r.ok) throw Error("OpenAI request failed " + r.status);
-  const data = await r.json();
-  return parseJsonReply(data?.choices?.[0]?.message?.content);
-}
-
-async function callGemini(systemPrompt, history, message) {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return null;
-  const model = process.env.DEARHER_AI_MODEL?.trim() || "gemini-2.5-flash";
-  const contents = [
-    ...history.map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
-    })),
-    { role: "user", parts: [{ text: message }] },
-  ];
-  const r = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: {
-          temperature: 0.55,
-          maxOutputTokens: 500,
-          responseMimeType: "application/json",
-        },
-      }),
-      signal: AbortSignal.timeout(15000),
-    },
-  );
-  if (!r.ok) throw Error("Gemini request failed " + r.status);
-  const data = await r.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  return parseJsonReply(text);
-}
-
-async function callAnthropic(systemPrompt, history, message) {
-  const key = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!key) return null;
-  const model = process.env.DEARHER_AI_MODEL?.trim() || "claude-3-5-haiku-latest";
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 480,
-      temperature: 0.55,
-      system: systemPrompt,
-      messages: [...history, { role: "user", content: message }],
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!r.ok) throw Error("Anthropic request failed " + r.status);
-  const data = await r.json();
-  const text = data?.content?.find((c) => c.type === "text")?.text;
-  return parseJsonReply(text);
-}
+import { callLLMProvider, detectAIProvider } from "../../ai-provider.mjs";
 
 function sameOrigin(req) {
   const origin = req.headers.get("origin");
@@ -155,7 +47,11 @@ export async function GET() {
     rev: 0,
     messages: [],
   }));
-  return NextResponse.json({ messages: chat.messages });
+  const provider = detectAIProvider();
+  return NextResponse.json({
+    messages: chat.messages,
+    engine: provider ? provider.id : "guide",
+  });
 }
 
 export async function DELETE(req) {
@@ -263,7 +159,7 @@ export async function POST(req) {
 
   const clientHistory = Array.isArray(body?.history)
     ? body.history
-        .slice(-8)
+        .slice(-10)
         .filter(
           (m) =>
             m &&
@@ -273,28 +169,24 @@ export async function POST(req) {
         )
         .map((m) => ({
           role: m.role,
-          content: m.content.trim().slice(0, 600),
+          content: m.content.trim().slice(0, 800),
         }))
     : [];
   const history =
     clientHistory.length > 0
       ? clientHistory
-      : existingChat.messages.slice(-8).map((m) => ({
+      : existingChat.messages.slice(-10).map((m) => ({
           role: m.role,
-          content: m.content.slice(0, 600),
+          content: m.content.slice(0, 800),
         }));
 
-  const hasLLM = Boolean(
-    process.env.OPENAI_API_KEY?.trim() ||
-      process.env.GEMINI_API_KEY?.trim() ||
-      process.env.ANTHROPIC_API_KEY?.trim(),
-  );
+  const provider = detectAIProvider();
 
   let reply = "";
   let actions = [];
   let mode = "guide";
 
-  if (hasLLM) {
+  if (provider) {
     try {
       const systemPrompt = buildSystemPrompt({
         member,
@@ -302,11 +194,9 @@ export async function POST(req) {
         progress,
         insights,
         customNotes,
+        message,
       });
-      const llm =
-        (await callOpenAI(systemPrompt, history, message)) ||
-        (await callGemini(systemPrompt, history, message)) ||
-        (await callAnthropic(systemPrompt, history, message));
+      const llm = await callLLMProvider(provider, systemPrompt, history, message);
       if (llm?.reply) {
         reply = llm.reply;
         const parsedActions = sanitizeActions(llm.actions, member.plan);
@@ -321,13 +211,14 @@ export async function POST(req) {
                   progress,
                   insights,
                   customNotes,
+                  history,
                 }).actions,
                 member.plan,
               );
-        mode = "llm";
+        mode = "llm:" + provider.id;
       }
-    } catch {
-      // Fall back smoothly to built-in Dear Her Guide if upstream LLM fails.
+    } catch (err) {
+      console.error("[dearher-guide]", provider.label, err?.message || err);
     }
   }
 
@@ -339,6 +230,7 @@ export async function POST(req) {
       progress,
       insights,
       customNotes,
+      history,
     });
     reply = builtIn.reply;
     actions = sanitizeActions(builtIn.actions, member.plan);

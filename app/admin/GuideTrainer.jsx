@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { staff } from "./staff.mjs";
 import { deleteGuideNote, guideNotes, saveGuideNote } from "../vault.mjs";
+import { detectAIProvider } from "../ai-provider.mjs";
 import book from "../book.json";
 
 async function addNote(form) {
@@ -47,6 +48,7 @@ const pageLabel = (p) => {
 export default async function GuideTrainer({ notice }) {
   const doc = await guideNotes().catch(() => null);
   const items = doc?.items || [];
+  const aiProvider = detectAIProvider();
 
   return (
     <div className="dhInbox">
@@ -54,13 +56,29 @@ export default async function GuideTrainer({ notice }) {
         <div className="dhHead">
           <h2>Train Dear Her Guide</h2>
           <small className="dhBadge">
-            {items.length} {items.length === 1 ? "note" : "notes"} in Supabase
+            {aiProvider
+              ? `Live ML: ${aiProvider.label} (${aiProvider.model})`
+              : "Built-in Guide mode"}
           </small>
         </div>
         <p>
           Teach the in-planner Guide custom Dear Her coaching tips, devotionals,
-          FAQs, or page-specific hints. Saved directly in Supabase and active
-          immediately for signed-in readers — no OpenAI key required.
+          FAQs, or page-specific hints ({items.length}{" "}
+          {items.length === 1 ? "note" : "notes"} saved in Supabase).{" "}
+          {aiProvider ? (
+            <>
+              Live natural-language ML is active via{" "}
+              <strong>{aiProvider.label}</strong> (<code>{aiProvider.model}</code>
+              ) — your notes below are automatically woven into its coaching.
+            </>
+          ) : (
+            <>
+              For full conversational ML responses, add a free{" "}
+              <code>GROQ_API_KEY</code> or <code>GEMINI_API_KEY</code> (or{" "}
+              <code>OPENAI_API_KEY</code> / <code>ANTHROPIC_API_KEY</code>) in
+              Vercel Environment Variables and redeploy.
+            </>
+          )}
         </p>
         {notice && (
           <p role="status" className="dhNotice">
