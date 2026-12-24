@@ -37,6 +37,7 @@ import Wellbeing from "./Wellbeing.jsx";
 import Reminders from "./Reminders.jsx";
 import Assistant from "./Assistant.jsx";
 import { isPhoneWrite, MobileWriteSheet } from "./MobileWrite.jsx";
+import SignOut from "./SignOut.jsx";
 
 const art = [2, 1, 3, 2];
 const palette = [
@@ -654,7 +655,11 @@ export default function Planner({
         if (art !== undefined && localStorage.getItem(cardArtPrefix + i) !== art)
           localStorage.setItem(cardArtPrefix + i, art);
       }
-      report("Saved on this browser");
+      let cloud = true;
+      try {
+        cloud = localStorage.getItem(key + ".sync") !== "no";
+      } catch {}
+      report(cloud ? "Saving to cloud…" : "Saved on this browser");
     } catch {
       report("Storage full · export before leaving");
     }
@@ -881,19 +886,24 @@ export default function Planner({
             </div>
           ))}
         </nav>
-        <a
-          href={url(2)}
-          className={"motto" + (!plans && p === 2 ? " active" : "")}
-          onClick={() => {
-            viewPlan(false);
-            toggle(false);
-          }}
-        >
-          <Flower2 />
-          Purpose, grace
-          <br />
-          and growth.
-        </a>
+        <div className="asideFoot">
+          <a
+            href={url(2)}
+            className={"motto" + (!plans && p === 2 ? " active" : "")}
+            onClick={() => {
+              viewPlan(false);
+              toggle(false);
+            }}
+          >
+            <Flower2 />
+            Purpose, grace
+            <br />
+            and growth.
+          </a>
+          <div className="asideSignOut">
+            <SignOut />
+          </div>
+        </div>
       </aside>
       <dialog
         ref={reminderDialog}
@@ -962,6 +972,7 @@ export default function Planner({
               book={book}
               replace={setData}
               download={download}
+              onStatus={report}
             />
             <button className="reminderTrigger" onClick={() => remind({})}>
               <Bell aria-hidden="true" /> Reminders
@@ -970,20 +981,6 @@ export default function Planner({
               Order print copy
             </a>
           </div>
-          <form
-            action="/account"
-            method="post"
-            onSubmit={() => {
-              try {
-                localStorage.removeItem("dh.offline");
-              } catch {}
-              if (typeof BroadcastChannel === "function")
-                new BroadcastChannel("dearher").postMessage("logout");
-            }}
-          >
-            <input type="hidden" name="mode" value="logout" />
-            <button className="signoutBtn">Sign out</button>
-          </form>
         </div>
         {founder && !plans && (
           <div className="editionBar">
@@ -1212,6 +1209,10 @@ export default function Planner({
                       </form>
                     </details>
                   )}
+                  <div className="accountSignOut">
+                    <p>End this session on this device.</p>
+                    <SignOut />
+                  </div>
                 </section>
               </div>
             )}
@@ -1393,12 +1394,19 @@ export default function Planner({
         )}
         <footer>
           <span role="status">{status}</span>
-          <a href="/?help=1#help">Help &amp; policies</a>
-          <button onClick={download}>
-            <Download /> Export data
+          <a href="/?help=1#help" aria-label="Help and policies">
+            <span className="footFull">Help &amp; policies</span>
+            <span className="footShort">Help</span>
+          </a>
+          <button onClick={download} aria-label="Export data">
+            <Download />
+            <span className="footFull">Export data</span>
+            <span className="footShort">Export</span>
           </button>
-          <button onClick={() => window.print()}>
-            <Printer /> Print page
+          <button onClick={() => window.print()} aria-label="Print page">
+            <Printer />
+            <span className="footFull">Print page</span>
+            <span className="footShort">Print</span>
           </button>
         </footer>
       </main>

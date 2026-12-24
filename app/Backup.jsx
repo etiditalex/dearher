@@ -3,9 +3,10 @@ import {useEffect,useRef,useState} from "react";
 import {valid} from "./records.mjs";
 import {sync} from "./actions.mjs";
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).join(".");
-export default function Backup({member,data,replace,download,book,ready}){
+export default function Backup({member,data,replace,download,book,ready,onStatus}){
   const key="dearher.2027."+member.id;
-  const [enabled,enable]=useState(true),[status,say]=useState(""),[remote,conflict]=useState(null),[offline,offlineSet]=useState(false);
+  const [enabled,enable]=useState(true),[status,setStatus]=useState(""),[remote,conflict]=useState(null),[offline,offlineSet]=useState(false);
+  const say=(message)=>{setStatus(message);onStatus?.(message);};
   const now=useRef(data), busy=useRef(false), dialog=useRef(null), justAccepted=useRef(false), firstRun=useRef(true);
   now.current=data;
   const syncAllowed=()=>localStorage.getItem(key+".sync")!=="no";

@@ -20,6 +20,17 @@
 .planPill:hover,.planPill.active{background:#894758;color:white}
 .barGroup{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0}
 .barLink,.signoutBtn{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:var(--rose)}
+.shell aside{overflow:hidden}
+.shell aside.open{z-index:6}
+.shell aside nav{flex:1 1 auto;min-height:0;overflow:auto;margin-bottom:12px}
+.asideFoot{margin-top:auto;flex:none}
+.asideFoot .motto{margin:8px 16px 4px}
+.asideSignOut{margin:12px 8px 4px;padding-top:12px;border-top:1px solid #e4cfcb}
+.asideSignOut .signoutBtn{width:100%;justify-content:flex-start;padding:12px 16px;border-radius:13px}
+.asideSignOut .signoutBtn:hover{background:#fff}
+.accountSignOut{margin-top:18px;padding-top:14px;border-top:1px solid #f0e2df}
+.accountSignOut p{margin:0 0 8px;color:#725857;font-size:14px}
+.accountSignOut .signoutBtn{width:100%;justify-content:center;min-height:44px;padding:10px 16px;border:1px solid #d7c3be;border-radius:12px;background:#fff}
 .navGroup{display:grid;gap:4px;margin-bottom:14px}
 .navLabel{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#89475899;font-weight:700;padding:4px 11px 2px}
 .motto.active{text-decoration:underline;text-underline-offset:4px}
@@ -97,6 +108,7 @@
 .dhTools{background:#fffaf6;color:#402d34;width:min(94vw,480px);max-height:86dvh;border:0;border-radius:22px;padding:22px;font:16px/1.5 system-ui;overflow:auto;overflow-wrap:anywhere}
 .dhTools::backdrop{background:#21181b88}
 .dhTools button,.readActions button{background:#f2e2dc;color:#512838;border-radius:24px;font:600 14px/1.3 system-ui;padding:10px 15px;min-height:44px;margin:3px 2px}
+.readShort,.footShort{display:none}
 .dhTools a,.dhTools label{display:block;margin-block:8px}
 .dhTools h2{font-size:24px}
 .dhRead{border-radius:20px;padding:clamp(15px,4vw,44px);max-width:770px;margin:auto;background:#fff;color:#35252b;overflow-wrap:anywhere}

@@ -37,11 +37,11 @@ export default function Reader({book,p,order,data,set,mode,url,member,focus,setF
   }
   return <div className={"dhRead "+theme} style={{fontSize:size,lineHeight:spacing}}>
     <div className="readActions">
-      <button onClick={()=>dialog.current.showModal()}>Search &amp; bookmarks</button>
-      <button aria-pressed={!!data["mark"+p]} onClick={()=>set("mark"+p,data["mark"+p]?"":"yes")}>{data["mark"+p]?"Bookmarked ✓":"Bookmark"}</button>
-      <button onClick={audio}>{talk?"Stop audio":"Read aloud"}</button>
-      <button onClick={()=>setFocus(!focus)}>{focus?"Exit focus":"Focus"}</button>
-      <button onClick={()=>{setFocus(false);mode(false)}}>Original page</button>
+      <button aria-label="Search and bookmarks" onClick={()=>dialog.current.showModal()}><span className="readFull">Search &amp; bookmarks</span><span className="readShort">Search</span></button>
+      <button aria-pressed={!!data["mark"+p]} aria-label={data["mark"+p]?"Bookmarked":"Bookmark"} onClick={()=>set("mark"+p,data["mark"+p]?"":"yes")}><span className="readFull">{data["mark"+p]?"Bookmarked ✓":"Bookmark"}</span><span className="readShort">{data["mark"+p]?"Saved":"Mark"}</span></button>
+      <button aria-label={talk?"Stop audio":"Read aloud"} onClick={audio}><span className="readFull">{talk?"Stop audio":"Read aloud"}</span><span className="readShort">{talk?"Stop":"Audio"}</span></button>
+      <button aria-label={focus?"Exit focus":"Focus"} onClick={()=>setFocus(!focus)}><span className="readFull">{focus?"Exit focus":"Focus"}</span><span className="readShort">{focus?"Exit":"Focus"}</span></button>
+      <button aria-label="Original page" onClick={()=>{setFocus(false);mode(false)}}><span className="readFull">Original page</span><span className="readShort">Original</span></button>
     </div>
     <dialog className="dhTools" ref={dialog} aria-label="Reading preferences and search" onClick={e=>{if(e.target===e.currentTarget)dialog.current.close()}}>
       <button onClick={()=>dialog.current.close()}>Close ×</button>

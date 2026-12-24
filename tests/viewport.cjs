@@ -23,6 +23,7 @@ async function run() {
   global.BackupPreview=component("Backup.jsx",s=>s.replace('import {sync} from "./actions.mjs";',""));
   global.ReaderPreview=component("Reader.jsx",s=>s);
   global.HabitPreview=component("Wellbeing.jsx",s=>s);
+  global.SignOutPreview=component("SignOut.jsx",s=>s);
   const Help=component("Help.jsx",s=>s.replace('import {help} from "./actions.mjs";',""));
   const Print=component("Print.jsx",s=>s.replace(/import (\w+) from ".\/print\d.jpeg";/g,"const $1={src:'/placeholder'};"));
   const Planner = component("Planner.jsx", (s) =>
@@ -33,6 +34,7 @@ async function run() {
       .replace('import Reminders from "./Reminders.jsx";', "const Reminders = global.ReminderPreview;")
       .replace('import Assistant from "./Assistant.jsx";', "const Assistant=()=>null;")
       .replace('import { isPhoneWrite, MobileWriteSheet } from "./MobileWrite.jsx";', "const isPhoneWrite=()=>false; const MobileWriteSheet=()=>null;")
+      .replace('import SignOut from "./SignOut.jsx";', "const SignOut=global.SignOutPreview;")
       .replace("const [textMode, mode] = useState(false)", "const [textMode, mode] = useState(!!global.readEdition)")
       .replace("useState([0, 0])", "useState(route(global.previewHash))")
       .replace("useState({})", 'useState({"1-0":"AlexandriaLongAccountName"})'),
@@ -48,7 +50,8 @@ async function run() {
   const Deck=component("cards/Deck.jsx",s=>s
       .replace('import { saveCardEntry } from "../actions.mjs";', "const saveCardEntry=async()=>{};")
       .replace('import Assistant from "../Assistant.jsx";', "const Assistant=()=>null;")
-      .replace('import { isPhoneWrite, MobileWriteSheet } from "../MobileWrite.jsx";', "const isPhoneWrite=()=>false; const MobileWriteSheet=()=>null;"))
+      .replace('import { isPhoneWrite, MobileWriteSheet } from "../MobileWrite.jsx";', "const isPhoneWrite=()=>false; const MobileWriteSheet=()=>null;")
+      .replace('import SignOut from "../SignOut.jsx";', "const SignOut=global.SignOutPreview;"))
   for(const [name,reader,premium,month] of [["guest",null,false,1],["locked","test",false,2],["member","test",true,12]]){
     const i=(month-1)*2, copy=require("../app/cards/text.json").slice(i,i+2)
     views["cards-"+name]=render(React.createElement(Deck,{month,reader,premium,title:copy[0][2],copy,images:name==="locked"?[]:require("../app/cards/images.json").slice(i,i+2)}))

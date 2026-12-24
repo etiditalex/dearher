@@ -34,6 +34,7 @@ import {
   CARD_PALETTE,
 } from "./card-layout.mjs";
 import { isPhoneWrite, MobileWriteSheet } from "../MobileWrite.jsx";
+import SignOut from "../SignOut.jsx";
 
 const digest = async (s) =>
   Array.from(
@@ -641,12 +642,17 @@ export default function Deck({
             </div>
           ))}
         </nav>
-        <a href={plannerUrl(2)} className="motto" onClick={() => toggle(false)}>
-          <Flower2 />
-          Purpose, grace
-          <br />
-          and growth.
-        </a>
+        <div className="asideFoot">
+          <a href={plannerUrl(2)} className="motto" onClick={() => toggle(false)}>
+            <Flower2 />
+            Purpose, grace
+            <br />
+            and growth.
+          </a>
+          <div className="asideSignOut">
+            <SignOut />
+          </div>
+        </div>
       </aside>
 
       <main inert={openMenu}>
@@ -693,20 +699,6 @@ export default function Deck({
               Order print copy
             </a>
           </div>
-          <form
-            action="/account"
-            method="post"
-            onSubmit={() => {
-              try {
-                localStorage.removeItem("dh.offline");
-              } catch {}
-              if (typeof BroadcastChannel === "function")
-                new BroadcastChannel("dearher").postMessage("logout");
-            }}
-          >
-            <input type="hidden" name="mode" value="logout" />
-            <button className="signoutBtn">Sign out</button>
-          </form>
         </div>
 
         <article className="monthlyDeck">
@@ -788,23 +780,29 @@ export default function Deck({
                     aria-pressed={view === "back"}
                     onClick={() => setView("back")}
                   >
-                    <Palette aria-hidden="true" /> Back · Colour &amp; Write
+                    <Palette aria-hidden="true" />
+                    <span className="mcBackFull">Back · Colour &amp; Write</span>
+                    <span className="mcBackShort">Back</span>
                   </button>
                 </div>
                 <div className="mcActionGroup">
                   <button
                     type="button"
                     className="mcActionBtn"
+                    aria-label="Enlarge"
                     onClick={() => openZoom(view === "front" ? 0 : 1)}
                   >
-                    <Maximize2 aria-hidden="true" /> Enlarge
+                    <Maximize2 aria-hidden="true" />
+                    <span className="mcActionLabel">Enlarge</span>
                   </button>
                   <button
                     type="button"
                     className="mcActionBtn"
+                    aria-label="Print"
                     onClick={() => window.print()}
                   >
-                    <Printer aria-hidden="true" /> Print
+                    <Printer aria-hidden="true" />
+                    <span className="mcActionLabel">Print</span>
                   </button>
                 </div>
               </div>
@@ -958,9 +956,14 @@ export default function Deck({
 
         <footer>
           <span role="status">{status}</span>
-          <a href="/?help=1#help">Help &amp; policies</a>
-          <button type="button" onClick={() => window.print()}>
-            <Printer /> Print card
+          <a href="/?help=1#help" aria-label="Help and policies">
+            <span className="footFull">Help &amp; policies</span>
+            <span className="footShort">Help</span>
+          </a>
+          <button type="button" onClick={() => window.print()} aria-label="Print card">
+            <Printer />
+            <span className="footFull">Print card</span>
+            <span className="footShort">Print</span>
           </button>
         </footer>
       </main>

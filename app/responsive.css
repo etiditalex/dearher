@@ -60,8 +60,7 @@ a,
     font-size: 12px;
   }
   .memberbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
     align-items: center;
     gap: 2px 10px;
     margin: 0 0 10px;
@@ -79,9 +78,10 @@ a,
     min-height: 40px;
     font-size: 13px;
   }
-  .editionBar {
+  .shell .editionBar {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex-wrap: nowrap;
     gap: 6px;
     margin-bottom: 10px;
   }
@@ -91,19 +91,26 @@ a,
     min-height: 44px;
     padding-block: 8px;
   }
-  .editionBar .plannerCards,
-  .editionBar .modeSwitch,
-  .editionBar label {
-    width: 100%;
-  }
   .editionBar .modeSwitch {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: contents;
   }
-  .editionBar .modeSwitch button,
-  .editionBar .plannerCards {
+  .editionBar .plannerCards,
+  .editionBar .modeSwitch button {
     width: 100%;
+    min-width: 0;
     justify-content: center;
+    padding-inline: 6px;
+    font-size: 12px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .editionBar .plannerCards svg,
+  .editionBar .modeSwitch button svg {
+    display: none;
+  }
+  .editionBar label {
+    grid-column: 1 / -1;
+    width: 100%;
   }
   .editionBar label {
     display: grid;
@@ -130,9 +137,14 @@ a,
     width: 100%;
   }
   .row.founderMonthBar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 8px;
+  }
+  .row.founderMonthBar > .tabs {
+    flex: 1 1 auto;
+    min-width: 0;
   }
   .row.founderMonthBar > .tabs,
   .tabs.founderMonthBar {
@@ -151,7 +163,7 @@ a,
     white-space: nowrap;
   }
   .row.founderMonthBar .picker {
-    justify-self: end;
+    flex: 0 0 auto;
   }
   .founderHint {
     font-size: 13px;
@@ -160,7 +172,19 @@ a,
   .founderTools,
   .sketchTools,
   .mcSketchTools {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     gap: 8px;
+    padding-bottom: 2px;
+  }
+  .sketchGroup,
+  .mcSketchGroup {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
   }
   .toolChip,
   .mcChip,
@@ -184,15 +208,56 @@ a,
     min-width: 22px;
     min-height: 22px;
   }
-  footer {
-    flex-wrap: wrap;
+  .shell footer {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
     justify-content: flex-start;
-    gap: 4px 14px;
-    padding-bottom: 8px;
+    width: 100%;
+    gap: 8px;
+    padding: 12px 0 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
-  .readActions {
-    flex-wrap: wrap;
-    justify-content: flex-start;
+  .shell footer span,
+  .shell footer a,
+  .shell footer button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    margin: 0;
+    font-size: 12px;
+    gap: 4px;
+    min-height: 36px;
+  }
+  .shell footer span[role="status"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .shell footer svg {
+    width: 14px;
+    height: 14px;
+  }
+  .shell .readActions {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+  }
+  .readActions button {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 4px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .readFull {
+    display: none;
+  }
+  .readShort {
+    display: inline;
   }
   .dhRead {
     padding: 16px 14px 24px;
@@ -367,11 +432,19 @@ body.dhWriting .dock {
 }
 
 @media (max-width: 360px) {
-  .memberbar {
-    grid-template-columns: minmax(0, 1fr);
+  .shell footer .footFull {
+    display: none;
   }
-  .editionBar .modeSwitch {
-    grid-template-columns: minmax(0, 1fr);
+  .shell footer .footShort {
+    display: inline;
+  }
+  .shell footer svg {
+    display: none;
+  }
+  .editionBar .plannerCards,
+  .editionBar .modeSwitch button {
+    padding-inline: 4px;
+    font-size: 11px;
   }
 }
 
