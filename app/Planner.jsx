@@ -14,7 +14,6 @@ import {
   Star,
   Heart,
   Palette,
-  ArrowUpRight,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -37,7 +36,6 @@ import Reader from "./Reader.jsx";
 import Wellbeing from "./Wellbeing.jsx";
 import Reminders from "./Reminders.jsx";
 import Assistant from "./Assistant.jsx";
-import mandala from "./mandala.json";
 
 const art = [2, 1, 3, 2];
 const palette = [
@@ -53,150 +51,6 @@ const brushes = [
   [22, "Bold"],
 ];
 const colouringPages = [24, 37, 50, 63];
-
-function Sketch({ id, data, save }) {
-  const ref = useRef(null),
-    [color, pick] = useState(palette[0][0]),
-    [size, setSize] = useState(12),
-    [erasing, setErasing] = useState(false),
-    [history, setHistory] = useState([]);
-  useEffect(() => {
-    setHistory([]);
-  }, [id]);
-  useEffect(() => {
-    let c = ref.current,
-      ctx = c.getContext("2d");
-    ctx.clearRect(0, 0, c.width, c.height);
-    if (data) {
-      let im = new Image();
-      im.onload = () => ctx.drawImage(im, 0, 0);
-      im.src = data;
-    }
-  }, [data]);
-  function draw(e, start) {
-    const c = e.currentTarget,
-      r = c.getBoundingClientRect(),
-      ctx = c.getContext("2d"),
-      x = ((e.clientX - r.left) * c.width) / r.width,
-      y = ((e.clientY - r.top) * c.height) / r.height;
-    ctx.globalCompositeOperation = erasing ? "destination-out" : "source-over";
-    ctx.lineWidth = erasing ? size * 1.8 : size;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = color;
-    if (start) {
-      setHistory((old) => [...old.slice(-14), data || ""]);
-      c.setPointerCapture(e.pointerId);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + 0.1, y);
-      ctx.stroke();
-    } else if (c.hasPointerCapture(e.pointerId)) {
-      ctx.lineTo(x, y);
-      ctx.stroke();
-    }
-  }
-  function undo() {
-    if (!history.length) return;
-    const previous = history.at(-1);
-    setHistory((old) => old.slice(0, -1));
-    save(previous);
-  }
-  return (
-    <section className="paper">
-      <div className="row sketchTools">
-        <div className="sketchGroup" role="group" aria-label="Colours">
-          {palette.map(([c, label]) => (
-            <button
-              type="button"
-              aria-pressed={!erasing && color === c}
-              aria-label={"Paint " + label}
-              title={label}
-              key={c}
-              style={{
-                background: c,
-                width: 36,
-                height: 36,
-                borderRadius: 40,
-                color: "white",
-              }}
-              onClick={() => {
-                setErasing(false);
-                pick(c);
-              }}
-            >
-              {!erasing && color === c ? "✓" : ""}
-            </button>
-          ))}
-        </div>
-        <div className="sketchGroup" role="group" aria-label="Brush size">
-          {brushes.map(([n, label]) => (
-            <button
-              type="button"
-              key={n}
-              className={"toolChip" + (size === n ? " on" : "")}
-              aria-pressed={size === n}
-              onClick={() => setSize(n)}
-            >
-              {label}
-            </button>
-          ))}
-          <button
-            type="button"
-            className={"toolChip" + (erasing ? " on" : "")}
-            aria-pressed={erasing}
-            onClick={() => setErasing(!erasing)}
-          >
-            <Eraser size={15} aria-hidden="true" /> Eraser
-          </button>
-          <button
-            type="button"
-            className="toolChip"
-            disabled={!history.length}
-            onClick={undo}
-          >
-            <Undo2 size={15} aria-hidden="true" /> Undo
-          </button>
-          <button
-            type="button"
-            className="toolChip"
-            onClick={() => {
-              if (confirm("Clear this drawing?")) {
-                setHistory((old) => [...old.slice(-14), data || ""]);
-                save("");
-              }
-            }}
-          >
-            Clear
-          </button>
-        </div>
-      </div>
-      <div className="sketch">
-        {id === 24 ? (
-          <svg
-            role="img"
-            aria-label="Colour your courage"
-            viewBox="50 117 320 480"
-            dangerouslySetInnerHTML={{ __html: mandala }}
-          />
-        ) : (
-          <img
-            alt="Colouring page"
-            src={"/image" + { 37: 1, 50: 2, 63: 3 }[id] + ".png"}
-          />
-        )}
-        <canvas
-          width="600"
-          height="900"
-          ref={ref}
-          onPointerDown={(e) => draw(e, true)}
-          onPointerMove={(e) => draw(e, false)}
-          onLostPointerCapture={(e) => save(e.currentTarget.toDataURL())}
-        />
-      </div>
-    </section>
-  );
-}
 
 function FounderInteractive({
   founder,
@@ -591,7 +445,6 @@ export default function Planner({
   googleLink,
   founder,
 }) {
-  const [reading, read] = useState(false);
   const [textMode, mode] = useState(false),
     [focus, setFocus] = useState(false);
   const [open, toggle] = useState(false);
@@ -741,13 +594,6 @@ export default function Planner({
         if (cancelled) return;
         setData(saved);
         if (saved["1-0"]) setProfileName(saved["1-0"]);
-        if (
-          founder &&
-          localStorage.getItem("dh.view." + member.id) === "founder"
-        ) {
-          mode(false);
-          read(true);
-        }
         init(true);
       } catch {
         if (!cancelled) report("Storage unavailable · export before leaving");
@@ -786,8 +632,7 @@ export default function Planner({
   const order = founder?.order ?? book.map((_, i) => i);
   const position = order.indexOf(p);
   const last = position === order.length - 1;
-  const locked =
-    book[p].length === 1 || (!reading && !p && book[start].length === 1);
+  const locked = book[p].length === 1;
   const cardHref = "/cards?month=" + (premium ? m + 1 : 1);
   const url = (n, j = m) => "#" + n + "/" + j;
 
@@ -838,42 +683,6 @@ export default function Planner({
     ["Journal", start + 3, PenLine, p === start + 3],
     ["Letters", 3, Mail, p === 3 || p === 65],
   ];
-
-  const weeks = book[week].slice(2).map((_, i) => week + "-" + i),
-    done = weeks.filter((k) => data[k]?.trim() && data[k + "done"]).length;
-  const notedDatesCount =
-    p === start
-      ? calendar(m).filter(({ day: d }) => data[p + "date" + d]?.trim()).length
-      : 0;
-
-  function check(k, i) {
-    return (
-      <label className="tick">
-        <input
-          type="checkbox"
-          aria-label={"Complete week " + (i + 1)}
-          disabled={!data[k]?.trim()}
-          checked={!!data[k]?.trim() && !!data[k + "done"]}
-          onChange={(e) => set(k + "done", e.target.checked)}
-        />
-        <span>
-          <Check size={15} />
-        </span>
-      </label>
-    );
-  }
-
-  function field(k, label, rows = 3) {
-    return (
-      <textarea
-        aria-label={label}
-        rows={rows}
-        value={data[k] || ""}
-        placeholder="Write here…"
-        onChange={(e) => set(k, e.target.value)}
-      />
-    );
-  }
 
   function photo(e, k) {
     const input = e.target;
@@ -976,7 +785,7 @@ export default function Planner({
   return (
     <div
       className={
-        focus && reading && textMode && !locked && !plans
+        focus && textMode && !locked && !plans
           ? "shell readingFocus"
           : "shell"
       }
@@ -1146,65 +955,45 @@ export default function Planner({
             </a>
             <div className="modeSwitch" role="group" aria-label="View mode">
               <button
-                aria-pressed={!reading}
+                aria-pressed={!textMode}
                 onClick={() => {
                   mode(false);
-                  read(false);
                   setFocus(false);
-                  try {
-                    localStorage.setItem("dh.view." + member.id, "interactive");
-                  } catch {}
-                }}
-              >
-                Interactive
-              </button>
-              <button
-                aria-pressed={reading && !textMode}
-                onClick={() => {
-                  mode(false);
-                  read(true);
-                  setFocus(false);
-                  try {
-                    localStorage.setItem("dh.view." + member.id, "founder");
-                  } catch {}
                 }}
               >
                 <BookOpen aria-hidden="true" /> Founder Edition
               </button>
               <button
-                aria-pressed={reading && textMode}
+                aria-pressed={textMode}
                 onClick={() => {
                   mode(true);
-                  read(true);
                   setFocus(false);
-                  if (!reading && !p && book[data.lastRead]?.length > 1)
+                  if (!textMode && !p && book[data.lastRead]?.length > 1)
                     location.hash = url(+data.lastRead);
                 }}
               >
-                {!reading && !p && Number(data.lastRead) > 0
+                {!textMode && !p && Number(data.lastRead) > 0
                   ? "Resume reading"
                   : "Reading mode"}
               </button>
             </div>
-            {reading && (
-              <label>
-                Page{" "}
-                <select
-                  aria-label="Go to page"
-                  value={p}
-                  onChange={(e) => {
-                    location.hash = url(Number(e.target.value));
-                  }}
-                >
-                  {order.map((id, i) => (
-                    <option key={id} value={id}>
-                      {i + 1}. {id === 0 ? "Cover" : book[id][0]}
-                      {book[id].length === 1 ? " · Premium" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <label>
+              Page{" "}
+              <select
+                aria-label="Go to page"
+                value={p}
+                onChange={(e) => {
+                  location.hash = url(Number(e.target.value));
+                }}
+              >
+                {order.map((id, i) => (
+                  <option key={id} value={id}>
+                    {i + 1}. {id === 0 ? "Cover" : book[id][0]}
+                    {book[id].length === 1 ? " · Premium" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         )}
         {plans || locked ? (
@@ -1392,7 +1181,7 @@ export default function Planner({
           </section>
         ) : (
           <article key={p + "-" + m}>
-            {reading && textMode ? (
+            {textMode ? (
               <Reader
                 book={book}
                 p={p}
@@ -1405,8 +1194,21 @@ export default function Planner({
                 focus={focus}
                 setFocus={setFocus}
               />
-            ) : reading && founder ? (
+            ) : (
               <>
+                {p === 0 && (
+                  <div className="founderHomeBar">
+                    <div>
+                      <h1>
+                        {name ? "Welcome, " + name : "Dear beautiful woman"}
+                      </h1>
+                      <p>{book[2][1]}</p>
+                    </div>
+                    <a className="btn" href={url(week)}>
+                      Plan my week <ArrowRight />
+                    </a>
+                  </div>
+                )}
                 {p >= start && p <= start + 3 && (
                   <div className="row founderMonthBar">
                     <div className="tabs">
@@ -1428,6 +1230,84 @@ export default function Planner({
                     {picker}
                   </div>
                 )}
+                {(p === 1 || p === 2) && (
+                  <div className="tabs founderMonthBar">
+                    <a className={p === 1 ? "on" : ""} href={url(1)}>
+                      This belongs to her
+                    </a>
+                    <a className={p === 2 ? "on" : ""} href={url(2)}>
+                      Dear beautiful woman
+                    </a>
+                  </div>
+                )}
+                {p >= 6 && p <= 11 && (
+                  <div className="tabs founderMonthBar">
+                    {book.slice(6, 12).map(([s], i) => (
+                      <a
+                        className={
+                          (p === i + 6 ? "on " : "") +
+                          (book[i + 6].length === 1 ? "lockedTab" : "")
+                        }
+                        key={s}
+                        href={url(i + 6)}
+                      >
+                        {s}
+                        {book[i + 6].length === 1 && <small>PRO</small>}
+                      </a>
+                    ))}
+                  </div>
+                )}
+                {colouringPages.includes(p) && (
+                  <div className="tabs founderMonthBar">
+                    {colouringPages.map((id) => (
+                      <a
+                        key={id}
+                        className={
+                          (p === id ? "on " : "") +
+                          (book[id].length === 1 ? "lockedTab" : "")
+                        }
+                        href={url(id)}
+                      >
+                        {book[id][0]}
+                        {book[id].length === 1 && <small>PRO</small>}
+                      </a>
+                    ))}
+                  </div>
+                )}
+                {(p === 3 || p === 65) && (
+                  <div className="tabs founderMonthBar">
+                    <a className={p === 3 ? "on" : ""} href={url(3)}>
+                      Future me
+                    </a>
+                    <a
+                      className={
+                        (p === 65 ? "on " : "") +
+                        (book[65].length === 1 ? "lockedTab" : "")
+                      }
+                      href={url(65)}
+                    >
+                      Letter to 2028
+                      {book[65].length === 1 && <small>PRO</small>}
+                    </a>
+                  </div>
+                )}
+                {(p === 64 || p === 67) && (
+                  <div className="tabs founderMonthBar">
+                    <a className={p === 64 ? "on" : ""} href={url(64)}>
+                      Year in review
+                    </a>
+                    <a
+                      className={
+                        (p === 67 ? "on " : "") +
+                        (book[67].length === 1 ? "lockedTab" : "")
+                      }
+                      href={url(67)}
+                    >
+                      With grace
+                      {book[67].length === 1 && <small>PRO</small>}
+                    </a>
+                  </div>
+                )}
                 <FounderInteractive
                   founder={founder}
                   book={book}
@@ -1444,357 +1324,34 @@ export default function Planner({
                   photo={photo}
                   photoError={photoError}
                 />
-              </>
-            ) : !p ? (
-              <>
-                <div className="hero">
-                  <div>
-                    <h1>
-                      {name ? "Welcome, " + name : "Dear beautiful woman"}
-                    </h1>
-                    <p>{book[2][1]}</p>
-                    <a className="btn" href={url(week)}>
-                      Plan my week <ArrowRight />
-                    </a>
+                {p === 0 && (
+                  <div className="founderHomeWellbeing">
+                    <Wellbeing
+                      data={data}
+                      set={set}
+                      m={m}
+                      month={month}
+                      calendar={calendar}
+                      book={book}
+                      start={start}
+                    />
                   </div>
-                  <img alt="" src="/image2.png" />
-                </div>
-                <Wellbeing
-                  data={data}
-                  set={set}
-                  m={m}
-                  month={month}
-                  calendar={calendar}
-                  book={book}
-                  start={start}
-                />
-                <div className="row month">
-                  <h2>{month} 2027</h2>
-                  {picker}
-                  <a href={url(start)}>
-                    View calendar <ArrowRight />
-                  </a>
-                </div>
-                <div className="cards">
-                  {["Intentions", "Action plan", "Reflection"].map((s, i) => (
-                    <a key={s} href={url(start + i + 1)}>
-                      <div className="row">
-                        0{i + 1}
-                        <ArrowUpRight />
-                      </div>
-                      <h3>{s}</h3>
-                      <p>{book[start + i + 1][1]}</p>
-                    </a>
-                  ))}
-                </div>
-                <div className="lower">
-                  <section className="paper">
-                    <div className="row">
-                      <h3>Weekly actions</h3>
-                      <span>
-                        {done} of {weeks.length} done
-                      </span>
-                    </div>
-                    <progress value={done} max={weeks.length} />
-                    {weeks.map((k, i) => (
-                      <div className="task" key={k}>
-                        {check(k, i)}
-                        <input
-                          value={data[k] || ""}
-                          aria-label={"Week " + (i + 1)}
-                          placeholder={"Week " + (i + 1) + "  ·  Add an action"}
-                          onChange={(e) => set(k, e.target.value)}
-                        />
-                      </div>
-                    ))}
-                  </section>
-                  <div className="board">
-                    <h3>
-                      My vision
-                      <br />
-                      for 2027
-                    </h3>
-                    <img src="/image1.png" alt="" />
-                    <a className="btn" href={url(4)}>
-                      Open board <ArrowRight />
-                    </a>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                {p >= start && p <= start + 3 && (
-                  <div className="row">
-                    <div className="tabs">
-                      {[
-                        "Calendar",
-                        "Intentions",
-                        "Action plan",
-                        "Reflection",
-                      ].map((s, i) => (
-                        <a
-                          key={s}
-                          className={p === start + i ? "on" : ""}
-                          href={url(start + i)}
-                        >
-                          {s}
-                        </a>
-                      ))}
-                    </div>
-                    {picker}
-                  </div>
-                )}
-                {(p === 1 || p === 2) && (
-                  <div className="tabs">
-                    <a className={p === 1 ? "on" : ""} href={url(1)}>
-                      This belongs to her
-                    </a>
-                    <a className={p === 2 ? "on" : ""} href={url(2)}>
-                      Dear beautiful woman
-                    </a>
-                  </div>
-                )}
-                {colouringPages.includes(p) && (
-                  <div className="tabs">
-                    {colouringPages.map((id) => (
-                      <a
-                        key={id}
-                        className={
-                          (p === id ? "on " : "") +
-                          (book[id].length === 1 ? "lockedTab" : "")
-                        }
-                        href={url(id)}
-                      >
-                        {book[id][0]}
-                        {book[id].length === 1 && <small>PRO</small>}
-                      </a>
-                    ))}
-                  </div>
-                )}
-                <h1>{title}</h1>
-                <p className="intro">{subtitle}</p>
-                {p === 68 ? (
-                  <section className="paper letter">
-                    {fields.map((s, i) => (
-                      <p key={i}>{s}</p>
-                    ))}
-                  </section>
-                ) : p === start ? (
-                  <>
-                    <div className="tabs">
-                      {months.map((n) => (
-                        <a
-                          key={n}
-                          className={
-                            (p === n ? "on " : "") +
-                            (book[n].length === 1 ? "lockedTab" : "")
-                          }
-                          href={url(n)}
-                        >
-                          {book[n][0].slice(0, 3)}
-                          {book[n].length === 1 && <small>PRO</small>}
-                        </a>
-                      ))}
-                    </div>
-                    <div className="split">
-                      <div className="calendar paper">
-                        {fields.slice(0, 7).map((s) => (
-                          <b key={s}>{s}</b>
-                        ))}
-                        {calendar(m).map(({ day: d, col }) => (
-                          <button
-                            key={d}
-                            aria-label={d + " " + month + " 2027"}
-                            aria-pressed={day === d}
-                            style={{ gridColumn: col }}
-                            className={
-                              (day === d ? "on " : "") +
-                              (data[p + "date" + d]?.trim() ? "marked" : "")
-                            }
-                            onClick={() => choose(d)}
-                          >
-                            {d}
-                          </button>
-                        ))}
-                      </div>
-                      <section className="paper">
-                        <div className="row">
-                          <h3>
-                            {day} {month}
-                          </h3>
-                          <span>
-                            {notedDatesCount}{" "}
-                            {notedDatesCount === 1 ? "date" : "dates"} noted
-                          </span>
-                        </div>
-                        <button
-                          className="reminderTrigger"
-                          onClick={() =>
-                            remind({
-                              day:
-                                "2027-" +
-                                String(m + 1).padStart(2, "0") +
-                                "-" +
-                                String(day).padStart(2, "0"),
-                            })
-                          }
-                        >
-                          <Bell aria-hidden="true" /> Set reminder
-                        </button>
-                        <p>Dates to remember</p>
-                        {field(p + "date" + day, "Date notes", 7)}
-                      </section>
-                    </div>
-                  </>
-                ) : p === 4 ? (
-                  <>
-                    {photoError && (
-                      <p role="alert" className="inlineAlert">
-                        {photoError}
-                      </p>
-                    )}
-                    <div className="cards vision">
-                      {fields.map((s, i) => {
-                        let k = "photo" + i;
-                        return (
-                          <section key={s}>
-                            <img
-                              alt=""
-                              src={data[k] || "/image" + art[i] + ".png"}
-                            />
-                            <h3>{s}</h3>
-                            {field(p + "-" + i, s)}
-                            <label className="upload">
-                              <Plus />
-                              {data[k] ? "Change" : "Add"} photo
-                              <input
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                onChange={(e) => photo(e, k)}
-                              />
-                            </label>
-                            {data[k] && (
-                              <button onClick={() => set(k, "")}>
-                                Remove photo
-                              </button>
-                            )}
-                          </section>
-                        );
-                      })}
-                    </div>
-                  </>
-                ) : !fields.length ? (
-                  <Sketch
-                    id={p}
-                    data={data["art" + p]}
-                    save={(v) => set("art" + p, v)}
-                  />
-                ) : (
-                  <>
-                    {p >= 6 && p <= 11 && (
-                      <div className="tabs">
-                        {book.slice(6, 12).map(([s], i) => (
-                          <a
-                            className={
-                              (p === i + 6 ? "on " : "") +
-                              (book[i + 6].length === 1 ? "lockedTab" : "")
-                            }
-                            key={s}
-                            href={url(i + 6)}
-                          >
-                            {s}
-                            {book[i + 6].length === 1 && <small>PRO</small>}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                    {(p === 3 || p === 65) && (
-                      <div className="tabs">
-                        <a className={p === 3 ? "on" : ""} href={url(3)}>
-                          Future me
-                        </a>
-                        <a
-                          className={
-                            (p === 65 ? "on " : "") +
-                            (book[65].length === 1 ? "lockedTab" : "")
-                          }
-                          href={url(65)}
-                        >
-                          Letter to 2028
-                          {book[65].length === 1 && <small>PRO</small>}
-                        </a>
-                      </div>
-                    )}
-                    {(p === 64 || p === 67) && (
-                      <div className="tabs">
-                        <a className={p === 64 ? "on" : ""} href={url(64)}>
-                          Year in review
-                        </a>
-                        <a
-                          className={
-                            (p === 67 ? "on " : "") +
-                            (book[67].length === 1 ? "lockedTab" : "")
-                          }
-                          href={url(67)}
-                        >
-                          With grace
-                          {book[67].length === 1 && <small>PRO</small>}
-                        </a>
-                      </div>
-                    )}
-                    <div className="split">
-                      <div>
-                        {fields.map((s, i) => {
-                          let k = p + "-" + i;
-                          return (
-                            <div className="paper prompt" key={k}>
-                              <h3>
-                                {p === week && check(k, i)}
-                                {s}
-                              </h3>
-                              {field(
-                                k,
-                                s,
-                                p === week ? 1 : fields.length === 1 ? 12 : 3,
-                              )}
-                            </div>
-                          );
-                        })}
-                        {p === 5 && (
-                          <a className="btn" href={url(6)}>
-                            Explore life areas <ArrowRight />
-                          </a>
-                        )}
-                      </div>
-                      <div className="illustration">
-                        <img alt="" src={"/image" + ((p % 3) + 1) + ".png"} />
-                        <h3>
-                          Purpose, grace
-                          <br />
-                          and growth.
-                        </h3>
-                      </div>
-                    </div>
-                  </>
                 )}
               </>
             )}
-            {(reading || p !== 0) && (
-              <div className="row bottom editionNav">
-                {position > 0 ? (
-                  <a href={url(order[position - 1])}>← Previous</a>
-                ) : (
-                  <span />
-                )}
-                <small>
-                  {position + 1} / {order.length}
-                </small>
-                <a className="btn" href={url(last ? 0 : order[position + 1])}>
-                  {last ? (reading ? "Cover" : "Home") : "Continue"}{" "}
-                  <ArrowRight />
-                </a>
-              </div>
-            )}
+            <div className="row bottom editionNav">
+              {position > 0 ? (
+                <a href={url(order[position - 1])}>← Previous</a>
+              ) : (
+                <span />
+              )}
+              <small>
+                {position + 1} / {order.length}
+              </small>
+              <a className="btn" href={url(last ? 0 : order[position + 1])}>
+                {last ? "Cover" : "Continue"} <ArrowRight />
+              </a>
+            </div>
           </article>
         )}
         <footer>
@@ -1834,7 +1391,7 @@ export default function Planner({
           month: m,
           title: plans ? "Membership & account" : p === 0 ? "Home" : title,
           onCards: false,
-          viewMode: reading ? (textMode ? "reading" : "founder") : "interactive",
+          viewMode: textMode ? "reading" : "founder",
           locked,
           blankFields:
             !locked && p !== 0 && p !== 68 && book[p][2] !== "Mon" && fields.length > 0
@@ -1856,19 +1413,11 @@ export default function Planner({
             remind({});
             return;
           }
-          if (action.mode === "founder" && founder) {
+          if (action.mode === "founder" || action.mode === "interactive") {
             mode(false);
-            read(true);
             setFocus(false);
-            try { localStorage.setItem("dh.view." + member.id, "founder"); } catch {}
-          } else if (action.mode === "interactive") {
-            mode(false);
-            read(false);
-            setFocus(false);
-            try { localStorage.setItem("dh.view." + member.id, "interactive"); } catch {}
           } else if (action.mode === "reading") {
             mode(true);
-            read(true);
             setFocus(false);
           }
           if (action.href === "/?plans=1") {

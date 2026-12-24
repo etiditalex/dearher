@@ -260,7 +260,7 @@ export default function Assistant({ member, context, progress, onNavigate, draft
             page: context?.page ?? 0,
             month: context?.month ?? 0,
             onCards: Boolean(context?.onCards),
-            viewMode: context?.viewMode || "interactive",
+            viewMode: context?.viewMode || "founder",
             blankFields: context?.blankFields || [],
           },
           progress: progress || {},

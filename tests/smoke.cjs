@@ -91,6 +91,8 @@ async function call(
     if (expected === "Plan my week") {
       assert.match(html, /<nav>.*?Monthly Cards.*?<\/nav>/s);
       assert.match(html, /class="plannerCards" href="\/cards\?month=1"/);
+      assert.ok(html.includes("Founder Edition"));
+      assert.ok(!html.includes(">Interactive</button>"));
       assert.ok(html.includes("Open Dear Her Guide"));
     }
     if (expected === "Create free account")

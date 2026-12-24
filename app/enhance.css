@@ -52,6 +52,10 @@
 /* Interactive Founder Edition overlays aligned to exact original SVG geometry */
 .founderView{width:min(100%,720px);margin:auto}
 .founderMonthBar{width:min(100%,720px);margin:0 auto 12px}
+.founderHomeBar{width:min(100%,720px);margin:0 auto 16px;padding:16px 20px;border-radius:18px;background:#f7f2eb;border:1px solid #e7ddd1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 18px}
+.founderHomeBar h1{font:500 clamp(22px,3.2vw,30px)/1.15 Georgia,"Times New Roman",serif;color:#28483d;margin:0 0 4px}
+.founderHomeBar p{margin:0;font-size:14px;color:#5c4b4e;max-width:46ch}
+.founderHomeWellbeing{width:min(100%,720px);margin:18px auto 0}
 .founderHint{text-align:center;font-size:13px;color:#556b61;margin:0 0 10px}
 .founderTools{margin-bottom:12px}
 .founderStage{position:relative;container-type:inline-size;width:100%}

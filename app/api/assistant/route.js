@@ -117,9 +117,9 @@ export async function POST(req) {
         : 0,
     onCards: Boolean(rawCtx.onCards),
     draftField: Number.isInteger(rawCtx.draftField) ? rawCtx.draftField : null,
-    viewMode: ["interactive", "founder", "reading"].includes(rawCtx.viewMode)
+    viewMode: ["founder", "reading"].includes(rawCtx.viewMode)
       ? rawCtx.viewMode
-      : "interactive",
+      : "founder",
     blankFields: Array.isArray(rawCtx.blankFields)
       ? rawCtx.blankFields
           .filter((s) => typeof s === "string")

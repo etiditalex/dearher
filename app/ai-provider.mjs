@@ -201,7 +201,7 @@ export async function callLLMProvider(provider, systemPrompt, history, message) 
               properties: {
                 label: { type: "STRING" },
                 href: { type: "STRING" },
-                mode: { type: "STRING", enum: ["interactive", "reading", "founder", "reminders"] },
+                mode: { type: "STRING", enum: ["reading", "founder", "reminders"] },
               },
             },
           },
