@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { user } from "../storage.mjs";
+import { latest } from "../vault.mjs";
 import images from "./images.json";
 import text from "./text.json";
 import Deck from "./Deck";
@@ -19,6 +20,16 @@ export default async function Cards({ searchParams }) {
   const index = (month - 1) * 2;
   const premium = member.plan === "premium";
   const unlocked = month === 1 || premium;
+  const cloud = await latest(member.id).catch(() => ({ rev: 0, data: null }));
+  const cloudData = cloud?.data || {};
+  const initialNoted = {};
+  for (let i = 1; i <= 12; i++) {
+    if (cloudData["card" + i]?.trim() || cloudData["cardArt" + i]) {
+      initialNoted[i] = true;
+    }
+  }
+  const initialNote = unlocked ? cloudData["card" + month] || "" : "";
+  const initialArt = unlocked ? cloudData["cardArt" + month] || "" : "";
   return (
     <Deck
       key={month}
@@ -27,13 +38,16 @@ export default async function Cards({ searchParams }) {
       reader={member.id}
       member={{
         id: member.id,
-        name: member.name,
+        name: cloudData["1-0"] || member.name,
         plan: member.plan,
         expires: member.expires,
       }}
       title={text[index][2]}
       images={unlocked ? images.slice(index, index + 2) : []}
       copy={unlocked ? text.slice(index, index + 2) : []}
+      initialNote={initialNote}
+      initialArt={initialArt}
+      initialNoted={initialNoted}
     />
   );
 }

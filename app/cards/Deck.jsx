@@ -26,11 +26,19 @@ import {
   X,
 } from "lucide-react";
 import { months as monthPages } from "../planner.mjs";
+import { saveCardEntry } from "../actions.mjs";
 import {
   CARD_BRUSHES,
   CARD_LAYOUT,
   CARD_PALETTE,
 } from "./card-layout.mjs";
+
+const digest = async (s) =>
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)),
+    ),
+  ).join(".");
 
 const months =
   "January February March April May June July August September October November December".split(
@@ -156,14 +164,19 @@ export default function Deck({
   title,
   images,
   copy,
+  initialNote = "",
+  initialArt = "",
+  initialNoted = {},
 }) {
   const [openMenu, toggle] = useState(false);
-  const [noted, setNoted] = useState({});
+  const [noted, setNoted] = useState(initialNoted);
   const [view, setView] = useState("spread");
   const [zoomSide, setZoomSide] = useState(1);
-  const [note, write] = useState("");
-  const [art, setArt] = useState("");
-  const [status, report] = useState("Saved on this browser");
+  const [note, write] = useState(initialNote);
+  const [art, setArt] = useState(initialArt);
+  const [status, report] = useState(
+    initialNote || initialArt ? "Saved to cloud" : "Cloud sync ready",
+  );
   const [color, pick] = useState(CARD_PALETTE[0][0]);
   const [brush, setBrush] = useState(CARD_BRUSHES[1][0]);
   const [erasing, setErasing] = useState(false);
@@ -174,7 +187,11 @@ export default function Deck({
   const dialog = useRef(null);
   const drawer = useRef(null);
   const menuButton = useRef(null);
+  const syncTimer = useRef(null);
+  const pendingPatch = useRef(null);
+  const syncing = useRef(false);
 
+  const plannerKey = "dearher.2027." + reader;
   const prefix = "dearher:cards:2027:" + reader + ":";
   const artPrefix = prefix + "art:";
   const key = prefix + month;
@@ -186,6 +203,92 @@ export default function Deck({
   const start = monthPages[m];
   const plannerUrl = (n, j = m) => "/#" + n + "/" + j;
   const firstName = profileName?.trim().split(/\s+/)[0];
+
+  async function mirrorPlannerCache(patch, rev) {
+    try {
+      const raw = localStorage.getItem(plannerKey);
+      if (!raw) return;
+      const obj = JSON.parse(raw);
+      if (typeof patch.note === "string") obj["card" + month] = patch.note;
+      if (typeof patch.art === "string") obj["cardArt" + month] = patch.art;
+      const nextText = JSON.stringify(obj);
+      localStorage.setItem(plannerKey, nextText);
+      if (rev && crypto?.subtle) {
+        const base = JSON.parse(
+          localStorage.getItem(plannerKey + ".base") || "{}",
+        );
+        if ((base.rev || 0) === rev - 1) {
+          localStorage.setItem(
+            plannerKey + ".base",
+            JSON.stringify({ rev, hash: await digest(nextText) }),
+          );
+        }
+      }
+    } catch {}
+  }
+
+  async function flushCloudSync() {
+    if (!reader || !open || !pendingPatch.current || syncing.current) return;
+    try {
+      if (localStorage.getItem(plannerKey + ".sync") === "no") {
+        pendingPatch.current = null;
+        report("Saved on this browser");
+        return;
+      }
+    } catch {}
+    if (!navigator.onLine) {
+      report("Offline · saved on this browser");
+      return;
+    }
+    const patch = pendingPatch.current;
+    pendingPatch.current = null;
+    syncing.current = true;
+    report("Saving to cloud…");
+    try {
+      const res = await saveCardEntry(month, patch);
+      if (res?.error) {
+        pendingPatch.current = { ...patch, ...(pendingPatch.current || {}) };
+        report(res.error);
+      } else {
+        try {
+          if (typeof patch.note === "string" && !pendingPatch.current?.note)
+            localStorage.removeItem(key + ":dirty");
+          if (typeof patch.art === "string" && pendingPatch.current?.art === undefined)
+            localStorage.removeItem(artKey + ":dirty");
+        } catch {}
+        await mirrorPlannerCache(patch, res?.rev);
+        report(pendingPatch.current ? "Saving to cloud…" : "Saved to cloud");
+      }
+    } catch {
+      pendingPatch.current = { ...patch, ...(pendingPatch.current || {}) };
+      report("Sync paused · saved on this browser");
+    } finally {
+      syncing.current = false;
+      if (pendingPatch.current && navigator.onLine) {
+        clearTimeout(syncTimer.current);
+        syncTimer.current = setTimeout(flushCloudSync, 600);
+      }
+    }
+  }
+
+  function queueCloudSync(patch, immediate = false) {
+    if (!reader || !open) return;
+    try {
+      if (localStorage.getItem(plannerKey + ".sync") === "no") {
+        report("Saved on this browser");
+        return;
+      }
+    } catch {}
+    pendingPatch.current = { ...(pendingPatch.current || {}), ...patch };
+    clearTimeout(syncTimer.current);
+    if (!navigator.onLine) {
+      report("Offline · saved on this browser");
+      return;
+    }
+    report("Saving to cloud…");
+    if (immediate) flushCloudSync();
+    else syncTimer.current = setTimeout(flushCloudSync, 700);
+  }
 
   useEffect(() => {
     if (!openMenu) return;
@@ -227,11 +330,10 @@ export default function Deck({
     setHistory([]);
     if (!reader) return;
     try {
-      const savedPlanner = JSON.parse(
-        localStorage.getItem("dearher.2027." + reader) || "{}",
-      );
+      const savedPlanner = JSON.parse(localStorage.getItem(plannerKey) || "{}");
       if (savedPlanner["1-0"]?.trim()) setProfileName(savedPlanner["1-0"]);
-      const found = {};
+      const syncDisabled = localStorage.getItem(plannerKey + ".sync") === "no";
+      const found = { ...initialNoted };
       for (let i = 1; i <= 12; i++) {
         if (
           localStorage.getItem(prefix + i)?.trim() ||
@@ -242,16 +344,57 @@ export default function Deck({
       }
       setNoted(found);
       if (open) {
-        write(localStorage.getItem(key) || "");
-        setArt(localStorage.getItem(artKey) || "");
-        report("Saved on this browser");
+        const localNote = localStorage.getItem(key);
+        const localArt = localStorage.getItem(artKey);
+        const noteDirty = localStorage.getItem(key + ":dirty") === "1";
+        const artDirty = localStorage.getItem(artKey + ":dirty") === "1";
+        const legacyNote = !initialNote && Boolean(localNote?.trim());
+        const legacyArt = !initialArt && Boolean(localArt);
+        const resolvedNote =
+          noteDirty || legacyNote ? localNote || "" : initialNote;
+        const resolvedArt =
+          artDirty || legacyArt ? localArt || "" : initialArt;
+        write(resolvedNote);
+        setArt(resolvedArt);
+        if (!noteDirty && !legacyNote) localStorage.setItem(key, initialNote);
+        if (!artDirty && !legacyArt) {
+          if (initialArt) localStorage.setItem(artKey, initialArt);
+          else localStorage.removeItem(artKey);
+        }
+        const toUpload = {};
+        if (!syncDisabled && (noteDirty || legacyNote))
+          toUpload.note = resolvedNote;
+        if (!syncDisabled && (artDirty || legacyArt))
+          toUpload.art = resolvedArt;
+        if (Object.keys(toUpload).length) {
+          queueCloudSync(toUpload, true);
+        } else {
+          report(
+            syncDisabled
+              ? "Saved on this browser"
+              : resolvedNote || resolvedArt
+                ? "Saved to cloud"
+                : "Cloud sync ready",
+          );
+        }
       }
     } catch {
       if (open) {
-        report("Browser storage unavailable. Copy your words before leaving.");
+        report("Browser storage unavailable. Changes sync to cloud.");
       }
     }
-  }, [reader, prefix, artPrefix, key, artKey, open]);
+    const onHidden = () => {
+      if (document.hidden) flushCloudSync();
+    };
+    const onOnline = () => flushCloudSync();
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("online", onOnline);
+    return () => {
+      clearTimeout(syncTimer.current);
+      document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [reader, plannerKey, prefix, artPrefix, key, artKey, open, initialNote, initialArt]);
 
   useEffect(() => {
     const refresh = (e) => {
@@ -289,10 +432,10 @@ export default function Deck({
     setNoted((old) => ({ ...old, [month]: Boolean(value.trim() || art) }));
     try {
       localStorage.setItem(key, value);
-      report("Saved on this browser");
-    } catch {
-      report("Not saved. Copy your words before leaving.");
-    }
+      localStorage.setItem(key + ":dirty", "1");
+    } catch {}
+    mirrorPlannerCache({ note: value });
+    queueCloudSync({ note: value }, false);
   }
 
   function persistArt(nextArt) {
@@ -301,10 +444,10 @@ export default function Deck({
     try {
       if (nextArt) localStorage.setItem(artKey, nextArt);
       else localStorage.removeItem(artKey);
-      report("Saved on this browser");
-    } catch {
-      report("Storage full. Colouring could not be saved.");
-    }
+      localStorage.setItem(artKey + ":dirty", "1");
+    } catch {}
+    mirrorPlannerCache({ art: nextArt });
+    queueCloudSync({ art: nextArt }, true);
   }
 
   function pushHistory() {

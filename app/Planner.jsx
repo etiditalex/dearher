@@ -582,6 +582,7 @@ function FounderInteractive({
 export default function Planner({
   book,
   member,
+  initialCloud,
   showPlans,
   sendReminder,
   saveProfile,
@@ -601,15 +602,20 @@ export default function Planner({
   const [plans, viewPlan] = useState(showPlans);
   const premium = member.plan === "premium",
     pending = member.plan === "pending";
+  const defaultName = member.name === "Reader" ? "" : member.name || "";
 
   const [[p, m], setRoute] = useState([0, 0]),
-    [data, setData] = useState({}),
+    [data, setData] = useState(() =>
+      initialCloud?.data
+        ? { "1-0": defaultName, ...initialCloud.data }
+        : { "1-0": defaultName },
+    ),
     [day, choose] = useState(1),
     [ready, init] = useState(false),
     [status, report] = useState("Opening planner…"),
     [photoError, setPhotoError] = useState(""),
     [profileName, setProfileName] = useState(
-      member.name === "Reader" ? "" : member.name || "",
+      initialCloud?.data?.["1-0"] || defaultName,
     ),
     [profileMsg, setProfileMsg] = useState(""),
     [profileBusy, setProfileBusy] = useState(false),
@@ -687,30 +693,69 @@ export default function Planner({
     }
     load();
     window.addEventListener("hashchange", load);
-    try {
-      const cards = {};
-      for (let i = 1; i <= 12; i++) {
-        const note = localStorage.getItem(cardPrefix + i);
-        if (note !== null) cards["card" + i] = note;
-        const art = localStorage.getItem(cardArtPrefix + i);
-        if (art !== null) cards["cardArt" + i] = art;
+    let cancelled = false;
+    (async () => {
+      try {
+        const cards = {};
+        for (let i = 1; i <= 12; i++) {
+          const note = localStorage.getItem(cardPrefix + i);
+          if (note !== null) cards["card" + i] = note;
+          const art = localStorage.getItem(cardArtPrefix + i);
+          if (art !== null) cards["cardArt" + i] = art;
+        }
+        const rawLocal = localStorage.getItem(key);
+        const localObj = rawLocal ? JSON.parse(rawLocal) : null;
+        const syncAllowed = localStorage.getItem(key + ".sync") !== "no";
+        const cloudData =
+          syncAllowed && initialCloud?.data ? initialCloud.data : null;
+        let saved;
+        if (!localObj && cloudData) {
+          saved = { ...cloudData, ...cards };
+          const cloudText = JSON.stringify(cloudData);
+          localStorage.setItem(key, JSON.stringify(saved));
+          for (let i = 1; i <= 12; i++) {
+            if (typeof saved["card" + i] === "string")
+              localStorage.setItem(cardPrefix + i, saved["card" + i]);
+            if (typeof saved["cardArt" + i] === "string")
+              localStorage.setItem(cardArtPrefix + i, saved["cardArt" + i]);
+          }
+          if (initialCloud?.rev && crypto?.subtle) {
+            const buf = await crypto.subtle.digest(
+              "SHA-256",
+              new TextEncoder().encode(cloudText),
+            );
+            const hash = Array.from(new Uint8Array(buf)).join(".");
+            localStorage.setItem(
+              key + ".base",
+              JSON.stringify({ rev: initialCloud.rev, hash }),
+            );
+          }
+        } else {
+          saved = {
+            "1-0": defaultName,
+            ...(localObj || {}),
+            ...cards,
+          };
+        }
+        if (cancelled) return;
+        setData(saved);
+        if (saved["1-0"]) setProfileName(saved["1-0"]);
+        if (
+          founder &&
+          localStorage.getItem("dh.view." + member.id) === "founder"
+        ) {
+          mode(false);
+          read(true);
+        }
+        init(true);
+      } catch {
+        if (!cancelled) report("Storage unavailable · export before leaving");
       }
-      const saved = {
-        "1-0": member.name === "Reader" ? "" : member.name,
-        ...JSON.parse(localStorage.getItem(key) || "{}"),
-        ...cards,
-      };
-      setData(saved);
-      if (saved["1-0"]) setProfileName(saved["1-0"]);
-      if (founder && localStorage.getItem("dh.view." + member.id) === "founder") {
-        mode(false);
-        read(true);
-      }
-      init(true);
-    } catch {
-      report("Storage unavailable · export before leaving");
-    }
-    return () => window.removeEventListener("hashchange", load);
+    })();
+    return () => {
+      cancelled = true;
+      window.removeEventListener("hashchange", load);
+    };
   }, []);
 
   useEffect(() => {

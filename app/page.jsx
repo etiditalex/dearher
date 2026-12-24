@@ -10,6 +10,7 @@ import "./access.css";
 import { cookies } from "next/headers";
 import { user } from "./storage.mjs";
 import { edition } from "./accounts.mjs";
+import { latest } from "./vault.mjs";
 import Planner from "./Planner.jsx";
 import founder from "./founder.json";
 import book from "./book.json";
@@ -23,6 +24,10 @@ export default async function Page({ searchParams }) {
   const q = await searchParams;
   if (member && !q.print && !q.help) {
     const accessible = edition(book, member.plan);
+    const initialCloud = await latest(member.id).catch(() => ({
+      rev: 0,
+      data: null,
+    }));
     return (
       <Planner
         sendReminder={mailEnabled()?reminderAction:null}
@@ -34,6 +39,7 @@ export default async function Page({ searchParams }) {
           ) : null
         }
         member={{ ...member }}
+        initialCloud={initialCloud}
         showPlans={!!q.plans}
         book={accessible}
         founder={{

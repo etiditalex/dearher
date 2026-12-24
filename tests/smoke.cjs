@@ -1,5 +1,16 @@
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const tmpDb = path.join(os.tmpdir(), "dh-smoke-" + process.pid + ".sqlite");
+process.on("exit", () => {
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try {
+      fs.unlinkSync(tmpDb + suffix);
+    } catch {}
+  }
+});
 process.env.RESEND_API_KEY = ""; // Never send external mail from smoke tests.
-process.env.DEARHER_DB = ":memory:";
+process.env.DEARHER_DB = tmpDb;
 process.env.DEARHER_STORAGE = "local";
 process.env.GOOGLE_CLIENT_ID = "test-client";
 process.env.DH_ADMIN_EMAIL = "admin@example.org";
@@ -139,6 +150,16 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   await call("", cookie, "View Premium", "/cards?month=2");
   await call("", cookie, "Plan my week");
   await call("", cookie, "Welcome, Test");
+  const { user } = await import("../app/storage.mjs");
+  const { persist } = await import("../app/vault.mjs");
+  const signedMember = await user(cookie.split("=")[1]);
+  await persist(signedMember.id, 0, {
+    "1-0": "Esther",
+    "12-0": "Walk in peace today",
+    card1: "Begin 2027 with gratitude",
+  });
+  await call("", cookie, "Welcome, Esther");
+  await call("", cookie, "Begin 2027 with gratitude", "/cards");
   await call("", cookie, "← Back to planner", "/?print=1");
   await call("", cookie, "← Back to planner", "/?help=1");
   await call("", cookie, "Profile details", "/?plans=1");

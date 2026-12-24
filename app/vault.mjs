@@ -20,7 +20,9 @@ async function raw(path, method="GET", body) {
       "Content-Type":"application/json","Cache-Control":"no-cache"},
     body:body===undefined?undefined:JSON.stringify(body)
   });
-  const data=await r.json();
+  const rawText=await r.text();
+  let data=null;
+  if(rawText){try{data=JSON.parse(rawText);}catch{data={message:rawText};}}
   if(!r.ok) {
     const e=new Error("Storage unavailable");
     e.code=data?.errorCode || data?.error;

@@ -56,6 +56,29 @@ export async function sync(reader, mode, base, data) {
     return { error: "Too large to sync. Export and reduce photos." };
   return persist(member.id, base, data);
 }
+export async function saveCardEntry(month, patch) {
+  const member = await user((await cookies()).get("dh_session")?.value);
+  if (!member) return { error: "Sign in again to sync." };
+  const m = Number(month);
+  if (!Number.isInteger(m) || m < 1 || m > 12)
+    return { error: "Invalid month." };
+  if (m > 1 && member.plan !== "premium")
+    return { error: "Premium membership required for this card." };
+  const updates = {};
+  if (patch && typeof patch.note === "string") updates["card" + m] = patch.note;
+  if (patch && typeof patch.art === "string") updates["cardArt" + m] = patch.art;
+  if (!Object.keys(updates).length) return { ok: true };
+  for (let tries = 0; tries < 3; tries++) {
+    const cur = await latest(member.id);
+    const merged = { ...(cur.data || {}), ...updates };
+    if (!valid(merged)) return { error: "Invalid card entry." };
+    if (Buffer.byteLength(JSON.stringify(merged)) > 3500000)
+      return { error: "Too large to sync. Export and reduce photos." };
+    const result = await persist(member.id, cur.rev || 0, merged);
+    if (!result.conflict) return { ok: true, rev: result.rev };
+  }
+  return { error: "Another device updated your planner. Please retry." };
+}
 export async function saveProfileName(rawName) {
   const token = (await cookies()).get("dh_session")?.value;
   const saved = await updateName(token, rawName);
