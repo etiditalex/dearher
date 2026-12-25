@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { attempt } from "./storage.mjs";
 import { ticket } from "./vault.mjs";
 import { mailEnabled, printOrderEmail } from "./mail.mjs";
+import { PRINT_PRICE } from "./prices.mjs";
 
 const address = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 
@@ -26,7 +27,7 @@ export async function order(data) {
       h.get("x-real-ip") ||
       "local";
     if (await attempt("print-"+hash(ip))>10) return {error:"Please wait 15 minutes before trying again."};
-    const details = {name,email,phone,town,qty,cover,subtotal:3000*qty};
+    const details = {name,email,phone,town,qty,cover,subtotal:PRINT_PRICE*qty};
     const result = await ticket("Print", details);
     if (mailEnabled()) {
       try {

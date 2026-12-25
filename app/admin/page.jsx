@@ -1,5 +1,6 @@
 import Inbox from "./Inbox";
 import GuideTrainer from "./GuideTrainer";
+import Onboard from "./Onboard";
 import { cookies } from "next/headers";
 import { staff, passwordConfigured, googleConfigured } from "./staff.mjs";
 import { overview } from "../storage.mjs";
@@ -77,10 +78,13 @@ export default async function Admin({ searchParams }) {
           ? "Train Guide"
           : q.inbox
             ? "Print & support"
-            : "Overview"
+            : q.onboard
+              ? "Onboarding"
+              : "Overview"
       }
       inbox={<Inbox page={page} notice={q.inbox ? q.notice : ""} />}
       trainer={<GuideTrainer notice={q.guide ? q.notice : ""} />}
+      onboard={<Onboard notice={q.onboard ? q.notice : ""} />}
       members={members.map((m) => ({ ...m }))}
       events={events.map((e) => ({ ...e }))}
       notice={

@@ -2,12 +2,23 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { staff } from "./staff.mjs";
 import { queue, states, updateTicket } from "../vault.mjs";
+import { memberByEmail } from "../storage.mjs";
+import { runOnboard } from "./print-onboard.mjs";
 async function change(form) {
   "use server";
   const actor=await staff((await cookies()).get("dh_staff")?.value);
   if(!actor) redirect("/admin");
   const ok=await updateTicket(form.get("id"),Number(form.get("rev")),form.get("state"),actor).catch(()=>false);
   redirect("/admin?inbox=1&page="+(Number(form.get("page"))||0)+"&notice="+(ok?"ok":"retry"));
+}
+async function onboardBuyer(form) {
+  "use server";
+  const actor=await staff((await cookies()).get("dh_staff")?.value);
+  if(!actor) redirect("/admin");
+  const result=await runOnboard(form);
+  const notice=result.error?"invalid":result.created?(result.mailed?"invited":"code"):result.upgraded?"upgraded":"linked";
+  if(notice==="code") redirect("/admin?onboard=1&notice=code");
+  redirect("/admin?inbox=1&page="+(Number(form.get("page"))||0)+"&notice="+notice);
 }
 const when=t=>new Date(t).toLocaleString("en-KE",{timeZone:"Africa/Nairobi"});
 export default async function Inbox({ page, notice }) {
@@ -32,6 +43,16 @@ export default async function Inbox({ page, notice }) {
           <p role="status" className="dhNotice">
             {notice === "ok"
               ? "Status saved."
+              : notice === "invited"
+                ? "E-book account created and the set-password invite was emailed."
+                : notice === "code"
+                  ? "E-book account created. Open Onboarding to copy the one-time setup code."
+                  : notice === "linked"
+                    ? "This buyer already has an e-book account."
+                    : notice === "upgraded"
+                      ? "Existing e-book account upgraded to Premium."
+                      : notice === "invalid"
+                        ? "Check the buyer email and Premium confirmation, then retry."
               : "Update failed or another administrator made a change. Check the current status."}
           </p>
         )}
@@ -42,7 +63,27 @@ export default async function Inbox({ page, notice }) {
         )}
       </section>
       {result?.items.map((r) => (
-        <section key={r.id} className="dhTicket">
+        <PrintTicket key={r.id} ticket={r} page={page} />
+      ))}
+      {(page > 0 || result?.more) && (
+        <section className="dhHead">
+          {page > 0 ? (
+            <a href={"/admin?inbox=1&page=" + (page - 1)}>← Previous</a>
+          ) : (
+            <span />
+          )}
+          {result?.more && (
+            <a href={"/admin?inbox=1&page=" + (page + 1)}>Next →</a>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+async function PrintTicket({ ticket: r, page }) {
+  const member = r.kind === "Print" && r.email ? await memberByEmail(r.email) : null;
+  return (
+        <section className="dhTicket">
           <div className="dhHead">
             <small className="dhMeta">
               {r.ref} · {when(r.created)}
@@ -70,6 +111,32 @@ export default async function Inbox({ page, notice }) {
                 {r.subtotal.toLocaleString("en-KE")} before delivery
               </p>
               <p>Cover names · {r.cover || "None requested"}</p>
+              <p className="dhMeta">
+                {member
+                  ? "E-book account · " + member.plan
+                  : "No e-book account yet"}
+              </p>
+              {r.email && r.state !== "Cancelled" && (
+                <form action={onboardBuyer} className="dhGuideTrainForm">
+                  <input type="hidden" name="page" value={page} />
+                  <input type="hidden" name="name" value={r.name} />
+                  <input type="hidden" name="email" value={r.email} />
+                  <label>
+                    E-book access
+                    <select name="plan" defaultValue="free">
+                      <option value="free">Free companion · reminders and January</option>
+                      <option value="premium">Premium e-book · full year</option>
+                    </select>
+                  </label>
+                  <label className="dhCheck">
+                    <input type="checkbox" name="confirmPremium" value="yes" />
+                    I verified this print buyer should receive Premium e-book access.
+                  </label>
+                  <button>
+                    {member ? "Link or upgrade e-book" : "Onboard e-book"}
+                  </button>
+                </form>
+              )}
             </>
           ) : (
             <>
@@ -106,19 +173,5 @@ export default async function Inbox({ page, notice }) {
             <button>Save status</button>
           </form>
         </section>
-      ))}
-      {(page > 0 || result?.more) && (
-        <section className="dhHead">
-          {page > 0 ? (
-            <a href={"/admin?inbox=1&page=" + (page - 1)}>← Previous</a>
-          ) : (
-            <span />
-          )}
-          {result?.more && (
-            <a href={"/admin?inbox=1&page=" + (page + 1)}>Next →</a>
-          )}
-        </section>
-      )}
-    </div>
   );
 }

@@ -188,6 +188,110 @@ export async function resetPassword(code, password) {
     new_hash: (await derive(password, salt)).toString("hex"),
   });
 }
+export async function memberByEmail(raw) {
+  const email = String(raw || "")
+    .trim()
+    .toLowerCase();
+  if (!/^\S+@[^\s@]+\.\S+$/.test(email) || email.length > 254) return null;
+  if (!cloud())
+    return (
+      local
+        .db()
+        .prepare("SELECT id,email,name,plan,joined FROM users WHERE email=?")
+        .get(email) || null
+    );
+  const [row] = await api(
+    "dh_users?select=id,email,name,plan,joined&email=eq." +
+      encodeURIComponent(email),
+  );
+  return row || null;
+}
+async function noteEvent(actor, member, action) {
+  if (cloud())
+    return api("dh_events", "POST", {
+      actor,
+      member,
+      action,
+      at: Date.now(),
+    });
+  local
+    .db()
+    .prepare("INSERT INTO events VALUES(?,?,?,?)")
+    .run(actor, member, action, Date.now());
+}
+export async function onboardReader({ email, name, plan, actor }) {
+  email = String(email || "")
+    .trim()
+    .toLowerCase();
+  name = String(name || "")
+    .trim()
+    .replace(/\s+/g, " ");
+  actor = String(actor || "").trim();
+  if (
+    !["free", "premium"].includes(plan) ||
+    !actor ||
+    !/^\S+@[^\s@]+\.\S+$/.test(email) ||
+    email.length > 254 ||
+    !name ||
+    name.length > 80
+  )
+    return { error: "Check the buyer name, email and e-book access." };
+  const existing = await memberByEmail(email);
+  if (!existing) {
+    const id = randomUUID(),
+      salt = rand(),
+      password = randomBytes(64),
+      joined = Date.now();
+    if (cloud())
+      await api("dh_users", "POST", {
+        id,
+        email,
+        name,
+        salt,
+        password: password.toString("hex"),
+        joined,
+        plan,
+      });
+    else
+      local
+        .db()
+        .prepare(
+          "INSERT INTO users(id,email,name,salt,password,joined,plan) VALUES(?,?,?,?,?,?,?)",
+        )
+        .run(id, email, name, salt, password, joined, plan);
+    await noteEvent(
+      actor,
+      id,
+      plan === "premium"
+        ? "Onboarded print buyer with Premium e-book"
+        : "Onboarded print buyer with Free e-book",
+    );
+    return { id, email, name, plan, created: true, upgraded: false };
+  }
+  let nextPlan = existing.plan,
+    upgraded = false;
+  if (plan === "premium" && existing.plan !== "premium") {
+    if (cloud())
+      await api("dh_users?id=eq." + existing.id, "PATCH", { plan: "premium" });
+    else
+      local
+        .db()
+        .prepare("UPDATE users SET plan='premium' WHERE id=?")
+        .run(existing.id);
+    nextPlan = "premium";
+    upgraded = true;
+    await noteEvent(actor, existing.id, "Granted Premium e-book from print");
+  } else
+    await noteEvent(actor, existing.id, "Linked print buyer to existing e-book");
+  return {
+    id: existing.id,
+    email: existing.email,
+    name: existing.name,
+    plan: nextPlan,
+    created: false,
+    upgraded,
+  };
+}
 export async function overview() {
   if (!cloud())
     return {

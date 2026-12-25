@@ -527,6 +527,168 @@
     aspect-ratio: 1.12;
   }
 }
+.welcome .dailyLead {
+  max-width: 46ch;
+  margin: 16px auto 0;
+  color: #43605e;
+  text-wrap: balance;
+}
+.welcome .infoGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 36px;
+  text-align: left;
+}
+.welcome .infoCard {
+  background: #f7f4ef;
+  border-radius: 24px;
+  padding: 18px 18px 22px;
+  min-width: 0;
+}
+.welcome .infoCard h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+  font-weight: 700;
+}
+.welcome .infoCard h3 svg {
+  width: 20px;
+  height: 20px;
+}
+.welcome .infoCard p {
+  color: #36514e;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.welcome .infoVisual {
+  background: white;
+  border-radius: 18px;
+  padding: 14px;
+  min-height: 188px;
+  box-shadow: 0 8px 20px #08272d0d;
+}
+.calHead,
+.remindHead,
+.guideHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.calHead svg,
+.remindHead svg,
+.guideHead svg,
+.habitMeter svg {
+  width: 18px;
+  height: 18px;
+}
+.calWeek,
+.calDays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+  font-size: 12px;
+}
+.calWeek b {
+  color: #6b7f7c;
+  font-weight: 600;
+}
+.calDays span {
+  min-height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+.calDays .hasMark {
+  background: #f9e3af;
+}
+.calDays .isToday {
+  background: var(--ink);
+  color: white;
+  font-weight: 700;
+}
+.moodRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.moodRow span {
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #eef3f1;
+  font-size: 13px;
+}
+.moodRow .on {
+  background: var(--mint);
+  font-weight: 700;
+}
+.habitMeter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.habitMeter b,
+.habitMeter small {
+  display: block;
+}
+.habitMeter small {
+  color: #5d7471;
+  margin: 2px 0 8px;
+}
+.habitMeter i {
+  display: block;
+  height: 8px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #147450, var(--mint));
+}
+.remindVisual ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.remindVisual li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  background: #f6efe5;
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.guideVisual .bubble {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.4;
+  max-width: 92%;
+}
+.guideVisual .you {
+  background: #eef3f1;
+}
+.guideVisual .guide {
+  margin-left: auto;
+  background: #def7e2;
+}
+@media (max-width: 760px) {
+  .welcome .infoGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-top: 24px;
+  }
+  .welcome .infoVisual {
+    min-height: 0;
+  }
+}
 .welcome .cardProduct{display:flex;align-items:center;justify-content:center;gap:clamp(22px,6vw,84px);background:#f6efe5;padding:36px 6%;border-radius:24px;margin:46px auto;text-align:left}
 .welcome .cardProduct .deckCover {
   display: flex;

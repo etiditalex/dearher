@@ -12,6 +12,7 @@ import {
   Sparkles,
   BookOpenText,
   ArrowUpRight,
+  UserPlus,
 } from "lucide-react";
 const date = (t) => new Date(t + 10800000).toISOString().slice(0, 10);
 export default function Dashboard({
@@ -21,6 +22,7 @@ export default function Dashboard({
   notice,
   inbox,
   trainer,
+  onboard,
   initialTab = "Overview",
 }) {
   const [tab, go] = useState(initialTab),
@@ -53,7 +55,9 @@ export default function Dashboard({
           ? "/admin?inbox=1"
           : s === "Train Guide"
             ? "/admin?guide=1"
-            : "/admin";
+            : s === "Onboarding"
+              ? "/admin?onboard=1"
+              : "/admin";
       if (location.pathname + location.search !== target)
         history.replaceState(null, "", target);
     }
@@ -110,6 +114,7 @@ export default function Dashboard({
             ["Members", Users],
             ["Requests", ClipboardList],
             ["Print & support", Package],
+            ["Onboarding", UserPlus],
             ["Train Guide", BookOpenText],
             ["Activity", History],
           ].map(([s, I]) => (
@@ -176,6 +181,8 @@ export default function Dashboard({
         <div className={home ? "dhGrid" : ""}>
           {tab === "Print & support" ? (
             inbox
+          ) : tab === "Onboarding" ? (
+            onboard
           ) : tab === "Train Guide" ? (
             trainer
           ) : tab === "Activity" ? (
@@ -224,7 +231,7 @@ export default function Dashboard({
                   </button>
                   {selected === m.id && (
                     <div className="dhDetails">
-                      {m.plan==="pending" && <p><a href={"mailto:"+encodeURIComponent(m.email)+"?subject=Dear%20Her%202027%20Premium"}>Email a private quote and payment instructions</a> · Verify payment before approval.</p>}
+                      {m.plan==="pending" && <p><a href={"mailto:"+encodeURIComponent(m.email)+"?subject=Dear%20Her%202027%20Premium"}>Email payment instructions for KSh 2,499</a> · Verify payment before approval.</p>}
                       <p>Member ID · {m.id}</p>
                       {m.plan === "pending" && (
                         <form action="/admin/session" method="post">

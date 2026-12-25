@@ -1052,7 +1052,7 @@ export default function Planner({
             </h1>
             <p>
               {pending
-                ? "Watch your email for a private quote and payment details. Keep using Free until payment is verified, then refresh or choose Check access."
+                ? "Watch your email for payment details for Premium at KSh 2,499. Keep using Free until payment is verified, then refresh or choose Check access."
                 : member.email}
             </p>
             <div className="split">
@@ -1079,7 +1079,7 @@ export default function Planner({
                 </a>
               </section>
               <section className="paper">
-                <h3>Premium · 2027</h3>
+                <h3>Premium · 2027 · KSh 2,499</h3>
                 <p>
                   All twelve months, all twelve monthly cards, money, career,
                   wellness, relationships, travel, four colouring pages, notes
@@ -1090,7 +1090,7 @@ export default function Planner({
                     <input type="hidden" name="mode" value="upgrade" />
                     <button className="btn">Request Premium →</button>
                     <p>
-                      We email a private quote and payment details to your
+                      Premium is KSh 2,499. We email payment details to your
                       account email. Access opens after staff verify payment. No
                       online charge.
                     </p>

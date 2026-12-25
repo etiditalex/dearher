@@ -239,11 +239,11 @@ export async function upgradeRequestEmail(member) {
               "We received your Premium request",
               "Thank you, " +
                 displayName +
-                ". Our team will email you a private quote and payment instructions shortly. Keep using your Free planner until payment is verified, then refresh or choose Check access.",
+                ". Premium is KSh 2,499. Our team will email payment instructions shortly. Keep using your Free planner until payment is verified, then refresh or choose Check access.",
               "View membership — " + customerUrl,
               "No online charge has been taken. Dear Her",
             ].join("\n\n"),
-            html: `<div style="background:#fcf6f2;padding:28px 16px;color:#402d34;font:16px/1.6 Arial,sans-serif"><div style="max-width:480px;margin:auto;background:white;padding:28px;border-radius:16px"><strong style="letter-spacing:3px;color:#865164">DEAR HER</strong><h1 style="font:28px Georgia,serif">We received your Premium request</h1><p>Thank you, ${escapeHtml(displayName)}. Our team will email you a private quote and payment instructions shortly. Keep using your Free planner until payment is verified, then refresh or choose Check access.</p><p><a style="display:inline-block;background:#703d50;color:white;padding:12px 20px;border-radius:24px;text-decoration:none" href="${customerUrl}">View membership</a></p><p style="font-size:13px;color:#685d62">No online charge has been taken.</p></div></div>`,
+            html: `<div style="background:#fcf6f2;padding:28px 16px;color:#402d34;font:16px/1.6 Arial,sans-serif"><div style="max-width:480px;margin:auto;background:white;padding:28px;border-radius:16px"><strong style="letter-spacing:3px;color:#865164">DEAR HER</strong><h1 style="font:28px Georgia,serif">We received your Premium request</h1><p>Thank you, ${escapeHtml(displayName)}. Premium is KSh 2,499. Our team will email payment instructions shortly. Keep using your Free planner until payment is verified, then refresh or choose Check access.</p><p><a style="display:inline-block;background:#703d50;color:white;padding:12px 20px;border-radius:24px;text-decoration:none" href="${customerUrl}">View membership</a></p><p style="font-size:13px;color:#685d62">No online charge has been taken.</p></div></div>`,
           },
           key("customer", customerEmail),
         )
@@ -262,9 +262,9 @@ export async function upgradeRequestEmail(member) {
                 customerEmail +
                 ") requested Dear Her 2027 Premium access.",
               "Review request — " + adminUrl,
-              "Share a private quote and verify payment before approving Premium.",
+              "Share payment instructions for Premium at KSh 2,499 and verify payment before approving.",
             ].join("\n\n"),
-            html: `<div style="background:#fcf6f2;padding:28px 16px;color:#402d34;font:16px/1.6 Arial,sans-serif"><div style="max-width:480px;margin:auto;background:white;padding:28px;border-radius:16px"><strong style="letter-spacing:3px;color:#865164">DEAR HER</strong><h1 style="font:28px Georgia,serif">New Premium upgrade request</h1><p><strong>${escapeHtml(displayName)}</strong> (${escapeHtml(customerEmail)}) requested Dear Her 2027 Premium access.</p><p><a style="display:inline-block;background:#703d50;color:white;padding:12px 20px;border-radius:24px;text-decoration:none" href="${adminUrl}">Review in Admin</a></p><p style="font-size:13px;color:#685d62">Share a private quote and verify payment before approving Premium.</p></div></div>`,
+            html: `<div style="background:#fcf6f2;padding:28px 16px;color:#402d34;font:16px/1.6 Arial,sans-serif"><div style="max-width:480px;margin:auto;background:white;padding:28px;border-radius:16px"><strong style="letter-spacing:3px;color:#865164">DEAR HER</strong><h1 style="font:28px Georgia,serif">New Premium upgrade request</h1><p><strong>${escapeHtml(displayName)}</strong> (${escapeHtml(customerEmail)}) requested Dear Her 2027 Premium access.</p><p><a style="display:inline-block;background:#703d50;color:white;padding:12px 20px;border-radius:24px;text-decoration:none" href="${adminUrl}">Review in Admin</a></p><p style="font-size:13px;color:#685d62">Share payment instructions for Premium at KSh 2,499 and verify payment before approving.</p></div></div>`,
           },
           key("admin", adminEmail),
         )
@@ -303,6 +303,63 @@ export async function supportRequestEmail({ ref, email, message }) {
         "Open inbox — " + adminUrl,
       ].join("\n\n"),
       html: `<div style="background:#fcf6f2;padding:28px 16px;color:#402d34;font:16px/1.6 Arial,sans-serif"><div style="max-width:520px;margin:auto;background:white;padding:28px;border-radius:16px"><strong style="letter-spacing:3px;color:#865164">DEAR HER</strong><h1 style="font:28px Georgia,serif">New support request</h1><p style="font-size:14px;color:#685d62">Reference: <strong>${escapeHtml(ref)}</strong> · From: <strong>${escapeHtml(customerEmail)}</strong></p><p style="white-space:pre-wrap;background:#fcf6f2;padding:14px 16px;border-radius:12px">${escapeHtml(message)}</p><p><a style="display:inline-block;background:#703d50;color:white;padding:12px 20px;border-radius:24px;text-decoration:none" href="${adminUrl}">Open Print &amp; support inbox</a></p></div></div>`,
+    },
+    key,
+  );
+}
+
+export async function onboardEmail({ email, name, code, plan, created }) {
+  const customerEmail = String(email || "")
+    .trim()
+    .toLowerCase();
+  if (
+    !mailEnabled() ||
+    !address.test(customerEmail) ||
+    customerEmail.length > 254
+  )
+    return false;
+  const displayName =
+    name && name !== "Reader" ? String(name).trim() : "Dear Her reader";
+  const access =
+    plan === "premium"
+      ? "Premium e-book access is open, including the full year, cards, reminders and daily check-ins."
+      : "Your Free e-book is ready for reminders, the calendar, daily check-ins and January’s pages.";
+  const url = created
+    ? "https://dearher.africa/?reset=1"
+    : "https://dearher.africa/?login=1";
+  const label = created ? "Set password" : "Open my planner";
+  const intro = created
+    ? "Your physical planner now has a matching e-book. Enter this code on the password page within 15 minutes, then sign in to use reminders and the rest of the digital tools."
+    : "Your physical planner is now linked to your Dear Her e-book. Sign in to use reminders, the calendar and daily check-ins.";
+  const key = createHash("sha256")
+    .update(
+      "onboard:" +
+        customerEmail +
+        ":" +
+        (created ? code || "new" : "existing") +
+        ":" +
+        plan,
+    )
+    .digest("hex");
+  return sendResend(
+    "onboard-customer",
+    {
+      to: [customerEmail],
+      subject: created
+        ? "Set up your Dear Her e-book"
+        : "Your Dear Her e-book is ready",
+      text: [
+        created ? "Set up your e-book" : "Your e-book is ready",
+        "Hello " + displayName + ".",
+        intro,
+        access,
+        created && code ? code : "",
+        label + " — " + url,
+        "Dear Her",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      html: `<div style="background:#fcf6f2;padding:28px 16px;color:#402d34;font:16px/1.6 Arial,sans-serif"><div style="max-width:480px;margin:auto;background:white;padding:28px;border-radius:16px"><strong style="letter-spacing:3px;color:#865164">DEAR HER</strong><h1 style="font:28px Georgia,serif">${created ? "Set up your e-book" : "Your e-book is ready"}</h1><p>Hello ${escapeHtml(displayName)}.</p><p>${intro}</p><p>${access}</p>${created && code ? '<p style="font:16px monospace;word-break:break-all;background:#fcf6f2;padding:16px">' + escapeHtml(code) + "</p>" : ""}<p><a style="display:inline-block;background:#703d50;color:white;padding:12px 20px;border-radius:24px;text-decoration:none" href="${url}">${label}</a></p></div></div>`,
     },
     key,
   );

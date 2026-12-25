@@ -34,7 +34,8 @@ test("Planner tips distinguish savings targets, print orders, quotes and weekly 
   const guide = message => generateBuiltInReply({message,member:{plan:"free"},context:{page:0,month:0}});
   assert.match(guide("How can I save KSh 12,000 in 6 months?").reply,/2,000 per month/);
   assert.equal(guide("Order a physical planner").actions[0].href,"/?print=1#print");
-  assert.match(guide("How much is Premium?").reply,/privately/);
+  assert.match(guide("How much is Premium?").reply,/KSh 2,499/);
+  assert.match(guide("Order a physical planner").reply,/KSh 2,999/);
   assert.match(guide("Nisaidie kupanga wiki yangu").reply,/Chagua lengo/);
   assert.deepEqual(guide("What can you do?").actions,[]);
 });

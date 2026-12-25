@@ -454,6 +454,38 @@
 .dhGuideTrainForm button:hover {
   background: #3b3b36;
 }
+.dhCheck {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 500 !important;
+}
+.dhCheck input {
+  width: 18px;
+  min-height: 18px;
+  margin-top: 3px;
+}
+.dhInvite {
+  background: #fff6e6;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 12px 0 18px;
+}
+.dhCode {
+  font:
+    600 18px/1.4 ui-monospace,
+    Consolas,
+    monospace;
+  color: #222 !important;
+  word-break: break-all;
+}
+.dhInvite button {
+  background: #222;
+  color: white;
+  padding: 0 18px;
+  border-radius: 10px;
+  justify-content: center;
+}
 .dhTrainRow {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

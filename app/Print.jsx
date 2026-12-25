@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import { PRINT_PRICE, formatKsh } from "./prices.mjs";
 import set from "./print0.jpeg";
 import cover from "./print1.jpeg";
 import inside from "./print2.jpeg";
@@ -30,7 +31,7 @@ export default function Print({submitOrder, defaultEmail=""}) {
       <strong>2027 · PRINT EDITION</strong>
       <h2 id="paperTitle">Dear Her, on paper</h2>
       <p>Write your plans by hand and start each month with a card for prayer and reflection. Make the planner yours with a name on the cover.</p>
-      <p style={{marginTop:14}}><b>KSh 3,000</b> per personalised planner with monthly cards. Delivery quoted separately.</p>
+      <p style={{marginTop:14}}><b>{formatKsh(PRINT_PRICE)}</b> per personalised planner with monthly cards. Delivery quoted separately.</p>
       <details>
         <summary>Order a physical copy</summary>
         {result.ref ? <p role="status">Request sent · <b>{result.ref}</b><br/>We’ve received your order request and will contact you by email or phone to confirm delivery and share payment details. No payment has been taken.</p> :
@@ -42,7 +43,7 @@ export default function Print({submitOrder, defaultEmail=""}) {
             <div><label>Delivery town<input name="town" required maxLength={80} autoComplete="address-level2"/></label>
             <label>Copies<input type="number" name="qty" defaultValue="1" onChange={e=>quantity(e.target.valueAsNumber)} required min="1" max="20"/></label></div>
             <label>Cover name(s) · optional<input name="cover" maxLength={160} placeholder="Separate names with commas"/></label>
-            {Number.isInteger(count)&&count>0&&count<=20&&<b aria-live="polite">Subtotal · KSh {(count*3000).toLocaleString("en-KE")}</b>}
+            {Number.isInteger(count)&&count>0&&count<=20&&<b aria-live="polite">Subtotal · {formatKsh(count*PRINT_PRICE)}</b>}
             <small>We’ll email your order reference and contact you to confirm delivery and share payment details. No payment is due now.</small>
             {result.error && <p role="alert">{result.error}</p>}
             <button className="join">{busy?"Sending…":"Send order request"}</button>

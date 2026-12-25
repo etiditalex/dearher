@@ -90,6 +90,19 @@ export async function ticket(kind,details){
   return {ref};
 }
 export const states=["New","Contacted","Payment details shared","Payment confirmed","Dispatched","Closed","Cancelled"];
+export async function recentPrintOrders(limit=24){
+  const keys=await list("requests",80,0);
+  const items=[];
+  for(const name of keys){
+    if(items.length>=limit) break;
+    const row=await read("requests/"+name);
+    if(row.kind!=="Print") continue;
+    const path="status/"+row.id;
+    const [last]=await list(path,1);
+    items.push({...row,...(last?await read(path+"/"+last):{rev:0,state:"New"})});
+  }
+  return items;
+}
 export async function queue(page){
   const keys=await list("requests",13,page*12);
   const items=await Promise.all(keys.slice(0,12).map(async name=>{

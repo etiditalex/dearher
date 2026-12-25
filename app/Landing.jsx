@@ -1,5 +1,16 @@
-import { Flower2, ArrowRight, CalendarDays, Images, Mail, PenLine } from "lucide-react";
+import {
+  Flower2,
+  ArrowRight,
+  Bell,
+  CalendarDays,
+  Images,
+  Mail,
+  PenLine,
+  Sparkles,
+  HeartPulse,
+} from "lucide-react";
 import book from "./book.json";
+import { PREMIUM_PRICE, formatKsh } from "./prices.mjs";
 import "./landing.css";
 const features = [
   [Images, "Vision board"],
@@ -89,6 +100,125 @@ export default function Landing({ printEdition, help, signedIn = false }) {
               ))}
             </div>
           </section>
+          <section id="daily">
+            <h2>Tools that keep the year moving</h2>
+            <p className="dailyLead">
+              Calendar, daily check-ins, reminders and Dear Her Guide sit beside
+              the pages, so planning stays practical from January to December.
+            </p>
+            <div className="infoGrid">
+              <article className="infoCard">
+                <div className="infoVisual calVisual" aria-hidden="true">
+                  <div className="calHead">
+                    <CalendarDays />
+                    <span>January 2027</span>
+                  </div>
+                  <div className="calWeek">
+                    {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+                      <b key={d + i}>{d}</b>
+                    ))}
+                  </div>
+                  <div className="calDays">
+                    {Array.from({ length: 4 }, (_, i) => (
+                      <span key={"pad" + i} />
+                    ))}
+                    {Array.from({ length: 31 }, (_, i) => (
+                      <span
+                        key={i}
+                        className={
+                          i === 11 ? "isToday" : i === 4 || i === 18 ? "hasMark" : ""
+                        }
+                      >
+                        {i + 1}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <h3>
+                  <CalendarDays aria-hidden="true" /> Calendar
+                </h3>
+                <p>
+                  Mark dates on the monthly calendar, keep appointments visible
+                  and move through the year one day at a time.
+                </p>
+              </article>
+              <article className="infoCard">
+                <div className="infoVisual checkVisual" aria-hidden="true">
+                  <div className="moodRow">
+                    {["Joyful", "Calm", "Okay", "Tired"].map((mood, i) => (
+                      <span key={mood} className={i === 1 ? "on" : ""}>
+                        {mood}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="habitMeter">
+                    <HeartPulse />
+                    <div>
+                      <b>Daily check-in</b>
+                      <small>18 of 31 days · 6-day streak</small>
+                      <i style={{ width: "58%" }} />
+                    </div>
+                  </div>
+                </div>
+                <h3>
+                  <HeartPulse aria-hidden="true" /> Daily check-ins
+                </h3>
+                <p>
+                  Record how you feel, keep one daily habit and watch the month
+                  fill in as you return.
+                </p>
+              </article>
+              <article className="infoCard">
+                <div className="infoVisual remindVisual" aria-hidden="true">
+                  <div className="remindHead">
+                    <Bell />
+                    <span>Reminders</span>
+                  </div>
+                  <ol>
+                    <li>
+                      <b>09:00</b>
+                      <span>Plan my day</span>
+                    </li>
+                    <li>
+                      <b>18:30</b>
+                      <span>Write a gratitude note</span>
+                    </li>
+                    <li>
+                      <b>Sun</b>
+                      <span>Review my week</span>
+                    </li>
+                  </ol>
+                </div>
+                <h3>
+                  <Bell aria-hidden="true" /> Reminders
+                </h3>
+                <p>
+                  Set email or Google Calendar nudges for planning, prayer,
+                  reflection and your monthly card.
+                </p>
+              </article>
+              <article className="infoCard">
+                <div className="infoVisual guideVisual" aria-hidden="true">
+                  <div className="guideHead">
+                    <Sparkles />
+                    <span>Dear Her Guide</span>
+                  </div>
+                  <p className="bubble you">Help me plan a calmer week.</p>
+                  <p className="bubble guide">
+                    Start with one morning ritual, then choose three kind next
+                    steps.
+                  </p>
+                </div>
+                <h3>
+                  <Sparkles aria-hidden="true" /> AI assistant
+                </h3>
+                <p>
+                  Brainstorm plans, turn a goal into weekly steps and draft what
+                  to write when the page feels blank.
+                </p>
+              </article>
+            </div>
+          </section>
           <section id="reflect">
             <h2>A moment to reflect</h2>
             <div className="prompts">
@@ -123,7 +253,8 @@ export default function Landing({ printEdition, help, signedIn = false }) {
                 Start with January, your vision board and a letter to your
                 future self.
                 <br />
-                No card required. Premium unlocks the full year.
+                No card required. Premium is {formatKsh(PREMIUM_PRICE)} and
+                unlocks the full year.
               </p>
             </div>
           </section>
@@ -159,6 +290,7 @@ export default function Landing({ printEdition, help, signedIn = false }) {
           <div>
             <strong>Planner</strong>
             <a href="#inside">Features</a>
+            <a href="#daily">Daily tools</a>
             <a href="#reflect">Reflections</a>
             <a href="#year">2027 collection</a>
           </div>

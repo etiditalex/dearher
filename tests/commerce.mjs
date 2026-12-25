@@ -15,7 +15,7 @@ test("Private backup versions reject conflicting updates and isolate accounts",a
  assert.equal((await persist("one",0,a)).conflict,true);
 });
 test("Print orders, support, deduplication, payment status and stale reviews",async()=>{
- const order={name:"Test",email:"buyer@example.org",phone:"+254712345678",town:"Nairobi",qty:2,cover:"Test",subtotal:6000};
+ const order={name:"Test",email:"buyer@example.org",phone:"+254712345678",town:"Nairobi",qty:2,cover:"Test",subtotal:5998};
  assert.deepEqual(await ticket("Print",order),await ticket("Print",order));
  await ticket("Support",{email:"test@example.org",message:"Help"});
  const {items}=await queue(0);assert.equal(items.length,2);

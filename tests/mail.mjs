@@ -5,6 +5,7 @@ import {
   printOrderEmail,
   upgradeRequestEmail,
   supportRequestEmail,
+  onboardEmail,
   mailEnabled,
 } from "../app/mail.mjs";
 import { auth, resetPassword, user } from "../app/storage.mjs";
@@ -141,6 +142,22 @@ test("Upgrade and support requests notify admin and reader with escaped content"
     assert.equal(calls[1].body.to[0], "owner@dearher.africa");
     assert.equal(calls[2].body.reply_to, "grace@example.org");
     assert.ok(calls[2].body.html.includes("Need help with &lt;backup&gt;"));
+    assert.equal(
+      await onboardEmail({
+        email: "Buyer@Example.org",
+        name: "Amina <Print>",
+        code: "setup-code-1",
+        plan: "free",
+        created: true,
+      }),
+      true,
+    );
+    const invite = calls.at(-1);
+    assert.deepEqual(invite.body.to, ["buyer@example.org"]);
+    assert.match(invite.body.subject, /Set up your Dear Her e-book/);
+    assert.ok(invite.body.html.includes("Amina &lt;Print&gt;"));
+    assert.ok(invite.body.html.includes("setup-code-1"));
+    assert.ok(invite.body.text.includes("https://dearher.africa/?reset=1"));
   } finally {
     if (originalAdmin === undefined) delete process.env.DH_ADMIN_EMAIL;
     else process.env.DH_ADMIN_EMAIL = originalAdmin;
