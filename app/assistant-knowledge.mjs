@@ -2,6 +2,7 @@ import { reference, pageNumber, focusFor, pageAnswer } from "./guide-pages.mjs";
 import book from "./book.json" with { type: "json" };
 import cardText from "./cards/text.json" with { type: "json" };
 import { edition } from "./accounts.mjs";
+import { readerPlan } from "./trial.mjs";
 import { months as monthPages } from "./planner.mjs";
 
 export const MONTH_NAMES = [
@@ -68,7 +69,7 @@ export function buildPlannerDirectory(plan) {
     };
   });
   const cards = MONTH_NAMES.map((name, i) => {
-    const unlocked = i === 0 || plan === "premium";
+    const unlocked = plan === "premium" || (i === 0 && plan !== "expired");
     const front = cardText[i * 2];
     const back = cardText[i * 2 + 1];
     return {
@@ -307,7 +308,7 @@ export function extractReaderInsights(plannerData, plan, context = {}) {
         .filter((x) => x.value)
     : [];
 
-  const cardUnlocked = m === 0 || plan === "premium";
+  const cardUnlocked = plan === "premium" || (m === 0 && plan !== "expired");
   const cardNote = cardUnlocked ? clip(d["card" + (m + 1)]) : "";
 
   const curPage = dir.pages[p];
@@ -409,7 +410,7 @@ export function buildSystemPrompt({
   customNotes = [],
   message = "",
 }) {
-  const plan = member?.plan === "premium" ? "premium" : "free";
+  const plan = readerPlan(member);
   const dir = buildPlannerDirectory(plan);
   const firstName =
     member?.name && member.name !== "Reader"
@@ -582,7 +583,7 @@ export function generateBuiltInReply({
   customNotes = [],
   history = [],
 }) {
-  const plan = member?.plan === "premium" ? "premium" : "free";
+  const plan = readerPlan(member);
   const dir = buildPlannerDirectory(plan);
   const firstName =
     member?.name && member.name !== "Reader"
@@ -1311,7 +1312,7 @@ export function generateBuiltInReply({
   if (/\b(premium|upgrade|price|pricing|cost|print|physical|book|hardcopy|order)\b/i.test(low)) {
     return {
       reply:
-        `**Free** includes Home, Vision, Year at a glance, Letters, all of January, January’s Monthly Card, and the Founder’s letter.\n` +
+        `**Free trial** lasts 7 days and includes Home, Vision, Year at a glance, Letters, all of January, January’s Monthly Card, and the Founder’s letter. Print and download the copy after Premium is marked paid.\n` +
         `**Premium** unlocks all 12 months, all 12 Monthly Cards, all 6 Life Areas, all 4 Colouring pages, and the Year-End Review for **KSh 2,499**.\n` +
         `The **Print edition** (personalised planner + monthly cards) is **KSh 2,999** plus delivery.`,
       actions: uniqueActions([

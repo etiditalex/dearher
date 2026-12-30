@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mailEnabled, readerEmail } from "../../mail.mjs";
+import { readerEmail } from "../../mail.mjs";
 import { after, NextResponse } from "next/server";
 import { verifyGoogle } from "../../google.mjs";
 import { googleReader, user } from "../../storage.mjs";
@@ -56,13 +56,13 @@ export async function POST(req) {
         },
         409,
       );
-    if (result.created && mailEnabled())
+    if (result.created)
       after(async () => {
         await readerEmail("welcome", identity.email);
       });
     const res = reply({
       linked: result.linked,
-      to: result.created ? "/#1/0" : "/",
+      to: "/",
     });
     res.cookies.set(cookie, "", { ...options, maxAge: 0 });
     if (result.token)

@@ -124,7 +124,7 @@ async function PrintTicket({ ticket: r, page }) {
                   <label>
                     E-book access
                     <select name="plan" defaultValue="free">
-                      <option value="free">Free companion · reminders and January</option>
+                      <option value="free">Free companion · 7-day trial</option>
                       <option value="premium">Premium e-book · full year</option>
                     </select>
                   </label>

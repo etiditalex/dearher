@@ -10,6 +10,7 @@ import "./access.css";
 import { cookies } from "next/headers";
 import { user } from "./storage.mjs";
 import { edition } from "./accounts.mjs";
+import { paidCopy, trialOpen } from "./trial.mjs";
 import { latest } from "./vault.mjs";
 import Planner from "./Planner.jsx";
 import founder from "./founder.json";
@@ -23,7 +24,8 @@ export default async function Page({ searchParams }) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const q = await searchParams;
   if (member && !q.print && !q.help) {
-    const accessible = edition(book, member.plan);
+    const accessible = edition(book, member.plan, member.joined);
+    const trialEnded = !paidCopy(member.plan) && !trialOpen(member.joined);
     const initialCloud = await latest(member.id).catch(() => ({
       rev: 0,
       data: null,
@@ -40,7 +42,7 @@ export default async function Page({ searchParams }) {
         }
         member={{ ...member }}
         initialCloud={initialCloud}
-        showPlans={!!q.plans}
+        showPlans={!!q.plans || trialEnded}
         book={accessible}
         founder={{
           order: founder.order,

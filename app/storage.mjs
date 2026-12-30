@@ -57,7 +57,7 @@ export async function user(token) {
   if (!cloud()) return local.user(token);
   if (!token) return null;
   const [row] = await api(
-    "dh_sessions?select=expires,dh_users(id,name,email,plan,google_sub)&token=eq." +
+    "dh_sessions?select=expires,dh_users(id,name,email,plan,joined,google_sub)&token=eq." +
       hash(token) +
       "&expires=gt." +
       Date.now(),

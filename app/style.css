@@ -683,6 +683,11 @@ textarea {
   }
 }
 @media print {
+  body.dhUnpaidCopy main,
+  body.dhUnpaidCopy aside,
+  body.dhUnpaidCopy .dock {
+    display: none !important;
+  }
   aside,
   header,
   footer,
@@ -1191,6 +1196,9 @@ nav small {
   margin-bottom:18px;
   color:#28483d;
 }
+.editionBar label{order:1}
+.editionBar .modeSwitch{order:2}
+.editionBar .plannerCards{order:3}
 .editionBar button, .editionBar select {
   background:#e2eade;
   border:1px solid #cad6c5;

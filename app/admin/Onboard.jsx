@@ -59,7 +59,8 @@ export default async function Onboard({ notice }) {
         <p>
           Use this when someone who bought a physical copy wants the e-book for
           reminders, the calendar and daily check-ins. Free companion access is
-          the default. Grant Premium only after you have verified it.
+          a 7-day trial. Grant Premium only after you have verified payment.
+          Print and download stay closed until Premium is marked paid.
         </p>
         {noticeText(notice) && (
           <p role="status" className="dhNotice">
@@ -102,7 +103,7 @@ export default async function Onboard({ notice }) {
           <label>
             E-book access
             <select name="plan" defaultValue="free">
-              <option value="free">Free companion · reminders and January</option>
+              <option value="free">Free companion · 7-day trial</option>
               <option value="premium">Premium e-book · full year</option>
             </select>
           </label>

@@ -11,7 +11,7 @@ function message(code) {
   const title = code ? "Reset your password" : "A fresh page for you";
   const intro = code
     ? "Enter this code on the Dear Her password reset page within 15 minutes. Only the latest code works."
-    : "Your free planner is ready. Start with one intention for the year, then choose one small step you can take this week.";
+    : "Your 7-day free trial is ready. Start with one intention for the year, then choose one small step you can take this week. Printing or downloading your copy opens after Premium is marked paid.";
   const footer = code
     ? "Keep this code private. If you didn’t request it, you can ignore this email."
     : "If you didn’t create a Dear Her account, you can ignore this email.";
@@ -286,7 +286,7 @@ export async function onboardEmail({ email, name, code, plan, created }) {
   const access =
     plan === "premium"
       ? "Premium e-book access is open, including the full year, cards, reminders and daily check-ins."
-      : "Your Free e-book is ready for reminders, the calendar, daily check-ins and January’s pages.";
+      : "Your Free e-book trial lasts 7 days and includes reminders, the calendar, daily check-ins and January’s pages. Printing or downloading the copy opens after Premium is marked paid.";
   const url = created
     ? "https://dearher.africa/?reset=1"
     : "https://dearher.africa/?login=1";

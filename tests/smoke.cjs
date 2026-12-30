@@ -75,7 +75,7 @@ async function call(
   assert.equal(res.statusCode, status || (mode && !googlePost ? 303 : 200));
   if (!mode && !status) {
     assert.ok(html.includes(expected), expected);
-    assert.equal(html.includes("My financial action plan"), false);
+    assert.equal(html.includes("My financial action plan"), expected === "My financial action plan");
     if (expected === "Inside your planner") {
       assert.ok(
         html.includes('href="/?signup=1"') && html.includes('href="/?login=1"'),
@@ -88,12 +88,13 @@ async function call(
       assert.equal(photos.length, 7);
       assert.equal(new Set(photos.map((x) => x.slice(-6))).size, 7);
     }
-    if (expected === "Plan my week") {
+    if (expected === "Welcome, Test") {
       assert.match(html, /<nav>.*?Monthly Cards.*?<\/nav>/s);
       assert.match(html, /class="plannerCards" href="\/cards\?month=1"/);
       assert.ok(html.includes("Founder Edition"));
       assert.ok(!html.includes(">Interactive</button>"));
       assert.ok(html.includes("Open Dear Her Guide"));
+      assert.equal(html.includes("Plan my week"), false);
     }
     if (expected === "Create free account")
       assert.equal(html.includes("Plan my week"), false);
@@ -127,7 +128,7 @@ async function call(
     res.statusCode,
     res.getHeader("location"),
     html.includes("Create free account"),
-    html.includes("Plan my week"),
+    html.includes("Welcome,"),
     html.includes("Request pending"),
   );
   if (path === "/admin/google" && !status) {
@@ -158,7 +159,6 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   let cookie = await call("signup&destination=cards");
   await call("", cookie, "Write your thoughts", "/cards");
   await call("", cookie, "View Premium", "/cards?month=2");
-  await call("", cookie, "Plan my week");
   await call("", cookie, "Welcome, Test");
   const { user } = await import("../app/storage.mjs");
   const { persist } = await import("../app/vault.mjs");
@@ -185,7 +185,9 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   await call("", cookie, "← Back to planner", "/?help=1");
   await call("", cookie, "Profile details", "/?plans=1");
   await call("", cookie, "Change password", "/?plans=1");
+  await call("", cookie, "No charge is made", "/?plans=1");
   await call("upgrade", cookie);
+  await call("", cookie, "Please do not pay twice", "/?plans=1");
   await call("", cookie, "Request pending");
   await call("", cookie, "Admin sign in", "/admin");
   await call("", cookie, "or use your staff password", "/admin");
@@ -265,15 +267,26 @@ const timeout = setTimeout(() => process.exit(1), 30000);
   await call("review", cookie, "", "/admin/session", 403);
   const admin = await call("login", "", "", "/admin/session");
   await call("", admin, "Total members", "/admin");
+  await call("", admin, "Pending requests", "/admin");
   await call("", admin, "dhSidebar", "/admin?inbox=1");
   await call("", admin, "Train Dear Her Guide", "/admin?guide=1");
   await call("", admin, "a@example.org", "/admin/export");
+  const db = new (require("node:sqlite").DatabaseSync)(tmpDb);
+  const reader = db.prepare("SELECT id,plan FROM users WHERE email=?");
+  const pending = reader.get("a@example.org");
+  assert.equal(pending.plan, "pending");
+  const approval = "review&id=" + encodeURIComponent(pending.id) + "&decision=premium";
+  await call(approval, cookie, "", "/admin/session", 403);
+  assert.equal(reader.get("a@example.org").plan, "pending");
+  await call(approval, admin, "", "/admin/session");
+  assert.equal(reader.get("a@example.org").plan, "premium");
+  db.close();
   await call("logout", admin, "", "/admin/session");
   await call("", admin, "Admin sign in", "/admin");
   await call("logout", cookie);
   await call("", cookie);
   const again = await call("login&destination=cards");
-  await call("", again, "Plan my week");
+  await call("", again, "My financial action plan");
   process.exit();
 })().catch((e) => {
   console.error(e.stack);

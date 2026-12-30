@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { months as monthPages } from "../planner.mjs";
+import { paidCopy, trialOpen } from "../trial.mjs";
 import { saveCardEntry } from "../actions.mjs";
 import Assistant from "../Assistant.jsx";
 import {
@@ -192,6 +193,15 @@ export default function Deck({
   const [openMenu, toggle] = useState(false);
   const [noted, setNoted] = useState(initialNoted);
   const [view, setView] = useState("spread");
+  useEffect(() => {
+    const sync = () => {
+      if (window.innerWidth <= 820)
+        setView((current) => (current === "spread" ? "front" : current));
+    };
+    sync();
+    window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
+  }, []);
   const [zoomSide, setZoomSide] = useState(1);
   const [note, write] = useState(initialNote);
   const [art, setArt] = useState(initialArt);
@@ -220,7 +230,20 @@ export default function Deck({
   const open = images.length > 0;
   const promptText = copy[1]?.[1] || "Monthly reflection";
   const pending = member?.plan === "pending";
+  const paid = paidCopy(member?.plan) || premium;
+  const trialEnded = !paid && !trialOpen(member?.joined);
+  useEffect(() => {
+    document.body.classList.toggle("dhUnpaidCopy", !paid);
+    return () => document.body.classList.remove("dhUnpaidCopy");
+  }, [paid]);
   const m = premium ? month - 1 : 0;
+  const printCopy = () => {
+    if (!paid) {
+      location.href = "/?plans=1";
+      return;
+    }
+    window.print();
+  };
   const start = monthPages[m];
   const plannerUrl = (n, j = m) => "/#" + n + "/" + j;
   const firstName = profileName?.trim().split(/\s+/)[0];
@@ -501,7 +524,7 @@ export default function Deck({
         ["Home", plannerUrl(0), House, false, false],
         ["My vision", plannerUrl(4), Images, false, false],
         ["Year at a glance", plannerUrl(5), CalendarDays, false, false],
-        ["Life areas", plannerUrl(6), Leaf, false, !premium],
+        ["Life areas", plannerUrl(6), Leaf, false, false],
       ],
     ],
     [
@@ -529,7 +552,7 @@ export default function Deck({
     ["Vision", plannerUrl(4), Images, false],
     ["Planner", plannerUrl(start), BookOpen, false],
     ["Cards", "/cards?month=" + month, GalleryVerticalEnd, true],
-    ["Letters", plannerUrl(3), Mail, false],
+    ["Journal", plannerUrl(start + 3), PenLine, false],
   ];
 
   const showFront = view === "spread" || view === "front";
@@ -642,6 +665,35 @@ export default function Deck({
             </div>
           ))}
         </nav>
+        <div className="asideTools">
+          <span className="navLabel">Card tools</span>
+          <a className="barLink" href="/" onClick={() => toggle(false)}>
+            ← Back to planner
+          </a>
+          <a
+            className="barLink"
+            href="/?print=1#print"
+            onClick={() => toggle(false)}
+          >
+            Order print copy
+          </a>
+          <a
+            className="barLink"
+            href="/?help=1#help"
+            onClick={() => toggle(false)}
+          >
+            Help &amp; policies
+          </a>
+          {paid ? (
+            <button type="button" onClick={printCopy}>
+              <Printer aria-hidden="true" /> Print card
+            </button>
+          ) : (
+            <a className="barLink" href="/?plans=1" onClick={() => toggle(false)}>
+              Print after Premium
+            </a>
+          )}
+        </div>
         <div className="asideFoot">
           <a href={plannerUrl(2)} className="motto" onClick={() => toggle(false)}>
             <Flower2 />
@@ -673,11 +725,13 @@ export default function Deck({
           <small>2027　 /　 MONTHLY CARDS</small>
           <div className="headerRight">
             <a className="planPill" href="/?plans=1">
-              {premium
+              {paid
                 ? "Premium"
                 : pending
                   ? "Request pending"
-                  : "Free · Upgrade ↗"}
+                  : trialEnded
+                    ? "Trial ended · Upgrade ↗"
+                    : "Free trial · Upgrade ↗"}
             </a>
             <a
               className="profile"
@@ -689,17 +743,6 @@ export default function Deck({
             </a>
           </div>
         </header>
-
-        <div className="memberbar">
-          <div className="barGroup">
-            <a className="barLink" href="/">
-              ← Back to planner
-            </a>
-            <a className="barLink" href="/?print=1#print">
-              Order print copy
-            </a>
-          </div>
-        </div>
 
         <article className="monthlyDeck">
           <div className="mcHead">
@@ -728,9 +771,11 @@ export default function Deck({
                   href={"/cards?month=" + (i + 1)}
                   className={
                     (noted[i + 1] ? "mcNoted " : "") +
-                    (!premium && i ? "mcPro" : "")
+                    ((!premium && i) || trialEnded ? "mcPro" : "")
                   }
-                  aria-label={name + (!premium && i ? " Premium" : "")}
+                  aria-label={
+                    name + ((!premium && i) || trialEnded ? " Premium" : "")
+                  }
                   aria-current={month === i + 1 ? "page" : undefined}
                 >
                   {name.slice(0, 3)}
@@ -747,9 +792,11 @@ export default function Deck({
             </a>
           </nav>
 
-          {!premium && (
+          {!paid && (
             <p className="mcTierNote">
-              January is free. February to December are Premium.
+              {trialEnded
+                ? "Your 7-day free trial has ended. Request Premium to open the cards."
+                : "January is included in the 7-day free trial. February to December are Premium. Print and download open after Premium is marked paid."}
             </p>
           )}
 
@@ -795,19 +842,28 @@ export default function Deck({
                     <Maximize2 aria-hidden="true" />
                     <span className="mcActionLabel">Enlarge</span>
                   </button>
-                  <button
-                    type="button"
-                    className="mcActionBtn"
-                    aria-label="Print"
-                    onClick={() => window.print()}
-                  >
-                    <Printer aria-hidden="true" />
-                    <span className="mcActionLabel">Print</span>
-                  </button>
+                  {paid ? (
+                    <button
+                      type="button"
+                      className="mcActionBtn"
+                      aria-label="Print"
+                      onClick={printCopy}
+                    >
+                      <Printer aria-hidden="true" />
+                      <span className="mcActionLabel">Print</span>
+                    </button>
+                  ) : (
+                    <a
+                      className="mcActionBtn"
+                      href="/?plans=1"
+                      aria-label="Print after Premium"
+                    >
+                      <Printer aria-hidden="true" />
+                      <span className="mcActionLabel">Print</span>
+                    </a>
+                  )}
                 </div>
               </div>
-
-              {showBack && colourToolbar}
 
               <div
                 className={
@@ -852,6 +908,7 @@ export default function Deck({
                         {view === "back" ? "← Show front" : "Enlarge"}
                       </button>
                     </figcaption>
+                    {colourToolbar}
                     <InteractiveCardBack
                       src={images[1]}
                       alt={copy[1].join(" ")}
@@ -942,13 +999,19 @@ export default function Deck({
               <div className="mcMat mcLocked">
                 <LockKeyhole />
                 <h2>{title}</h2>
-                <p>Premium includes all twelve cards.</p>
+                <p>
+                  {trialEnded
+                    ? "Your 7-day free trial has ended. Premium includes all twelve cards."
+                    : "Premium includes all twelve cards."}
+                </p>
                 <a className="mcLink" href="/?plans=1">
                   View Premium
                 </a>
-                <a className="mcReturnLink" href="/cards">
-                  Return to January
-                </a>
+                {!trialEnded && (
+                  <a className="mcReturnLink" href="/cards">
+                    Return to January
+                  </a>
+                )}
               </div>
             </div>
           )}
@@ -960,11 +1023,19 @@ export default function Deck({
             <span className="footFull">Help &amp; policies</span>
             <span className="footShort">Help</span>
           </a>
-          <button type="button" onClick={() => window.print()} aria-label="Print card">
-            <Printer />
-            <span className="footFull">Print card</span>
-            <span className="footShort">Print</span>
-          </button>
+          {paid ? (
+            <button type="button" onClick={printCopy} aria-label="Print card">
+              <Printer />
+              <span className="footFull">Print card</span>
+              <span className="footShort">Print</span>
+            </button>
+          ) : (
+            <a href="/?plans=1" aria-label="Print after Premium">
+              <Printer />
+              <span className="footFull">Print after Premium</span>
+              <span className="footShort">Print</span>
+            </a>
+          )}
         </footer>
       </main>
 
@@ -972,7 +1043,7 @@ export default function Deck({
         {dockItems.map(([label, href, Icon, isActive]) => (
           <a
             key={label}
-            className={isActive ? "active" : ""}
+            className={isActive ? "current" : ""}
             href={href}
             aria-current={isActive ? "page" : undefined}
           >

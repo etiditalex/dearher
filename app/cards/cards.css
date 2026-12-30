@@ -399,9 +399,12 @@
   }
   .mcModeSwitch {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
     gap: 6px;
+  }
+  .mcModeSwitch button:first-child {
+    display: none;
   }
   .mcActionGroup {
     display: flex;
@@ -439,8 +442,12 @@
     overflow-x: auto;
     scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     gap: 6px;
     padding: 2px 2px 8px;
+  }
+  .mcMonths::-webkit-scrollbar {
+    display: none;
   }
   .mcMonths a {
     flex: 0 0 auto;
@@ -467,7 +474,15 @@
     justify-content: flex-start;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     width: 100%;
+    margin: 0;
+  }
+  .mcSketchTools::-webkit-scrollbar {
+    display: none;
+  }
+  .mcCardSlot .mcSketchTools {
+    padding: 2px 0 4px;
   }
   .mcSpread.isSpread {
     grid-template-columns: minmax(0, 1fr);

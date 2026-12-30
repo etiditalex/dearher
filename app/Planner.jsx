@@ -30,6 +30,7 @@ import {
 
 import { calendar, months, route } from "./planner.mjs";
 import { founderLayout } from "./founder-layout.mjs";
+import { paidCopy, trialDaysLeft, trialOpen } from "./trial.mjs";
 
 import Backup from "./Backup.jsx";
 import Reader from "./Reader.jsx";
@@ -492,8 +493,10 @@ export default function Planner({
   const drawer = useRef(null);
   const key = "dearher.2027." + member.id;
   const [plans, viewPlan] = useState(showPlans);
-  const premium = member.plan === "premium",
-    pending = member.plan === "pending";
+  const premium = paidCopy(member.plan),
+    pending = member.plan === "pending",
+    trialEnded = !premium && !trialOpen(member.joined),
+    daysLeft = trialDaysLeft(member.joined);
   const defaultName = member.name === "Reader" ? "" : member.name || "";
 
   const [[p, m], setRoute] = useState([0, 0]),
@@ -516,6 +519,11 @@ export default function Planner({
 
   const cardPrefix = "dearher:cards:2027:" + member.id + ":";
   const cardArtPrefix = cardPrefix + "art:";
+
+  useEffect(() => {
+    document.body.classList.toggle("dhUnpaidCopy", !premium);
+    return () => document.body.classList.remove("dhUnpaidCopy");
+  }, [premium]);
 
   useEffect(() => {
     if (!open) return;
@@ -668,7 +676,6 @@ export default function Planner({
   const set = (k, v) => setData((old) => ({ ...old, [k]: v }));
   const start = months[m],
     month = book[start][0].split(" ")[0],
-    week = start + 2,
     [title, subtitle, ...fields] = book[p],
     name = (data["1-0"] || profileName)?.trim().split(/\s+/)[0];
   const order = founder?.order ?? book.map((_, i) => i);
@@ -719,11 +726,11 @@ export default function Planner({
   ];
 
   const dockItems = [
-    ["Home", 0, House, p === 0],
-    ["Vision", 4, Images, p === 4],
-    ["Planner", start, BookOpen, p >= start && p <= start + 2],
-    ["Journal", start + 3, PenLine, p === start + 3],
-    ["Letters", 3, Mail, p === 3 || p === 65],
+    ["Home", 0, House, p === 0, url(0)],
+    ["Vision", 4, Images, p === 4, url(4)],
+    ["Planner", start, BookOpen, p >= start && p <= start + 2, url(start)],
+    ["Cards", null, GalleryVerticalEnd, false, cardHref],
+    ["Journal", start + 3, PenLine, p === start + 3, url(start + 3)],
   ];
 
   function photo(e, k) {
@@ -750,6 +757,10 @@ export default function Planner({
   }
 
   function download() {
+    if (!premium) {
+      viewPlan(true);
+      return;
+    }
     let a = document.createElement("a");
     a.href = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
@@ -757,6 +768,13 @@ export default function Planner({
     a.download = "Dear-Her-2027.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+  function printCopy() {
+    if (!premium) {
+      viewPlan(true);
+      return;
+    }
+    window.print();
   }
 
   async function handleSaveProfile(e) {
@@ -886,6 +904,57 @@ export default function Planner({
             </div>
           ))}
         </nav>
+        <div className="asideTools">
+          <span className="navLabel">Planner tools</span>
+          <Backup
+            member={member}
+            data={data}
+            ready={ready}
+            book={book}
+            replace={setData}
+            download={download}
+            canDownload={premium}
+            onStatus={report}
+          />
+          <button
+            type="button"
+            className="reminderTrigger"
+            onClick={() => {
+              toggle(false);
+              remind({});
+            }}
+          >
+            <Bell aria-hidden="true" /> Reminders
+          </button>
+          <a
+            className="barLink"
+            href="/?print=1#print"
+            onClick={() => toggle(false)}
+          >
+            Order print copy
+          </a>
+          <a
+            className="barLink"
+            href="/?help=1#help"
+            onClick={() => toggle(false)}
+          >
+            Help &amp; policies
+          </a>
+          {premium ? (
+            <>
+              <button type="button" onClick={download}>
+                <Download aria-hidden="true" /> Export data
+              </button>
+              <button type="button" onClick={printCopy}>
+                <Printer aria-hidden="true" /> Print page
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => viewPlan(true)}>
+              <Printer aria-hidden="true" /> Print after Premium
+            </button>
+          )}
+        </div>
         <div className="asideFoot">
           <a
             href={url(2)}
@@ -950,7 +1019,9 @@ export default function Planner({
                 ? "Premium"
                 : pending
                   ? "Request pending"
-                  : "Free · Upgrade ↗"}
+                  : trialEnded
+                    ? "Trial ended · Upgrade ↗"
+                    : "Free trial · Upgrade ↗"}
             </button>
             <a
               className="profile"
@@ -963,30 +1034,43 @@ export default function Planner({
             </a>
           </div>
         </header>
-        <div className="memberbar">
-          <div className="barGroup">
-            <Backup
-              member={member}
-              data={data}
-              ready={ready}
-              book={book}
-              replace={setData}
-              download={download}
-              onStatus={report}
-            />
-            <button className="reminderTrigger" onClick={() => remind({})}>
-              <Bell aria-hidden="true" /> Reminders
-            </button>
-            <a className="barLink" href="/?print=1#print">
-              Order print copy
-            </a>
+        {p === 0 && !plans && !textMode && (
+          <div className="founderHomeBar">
+            <div>
+              <h1>{name ? "Welcome, " + name : "Dear beautiful woman"}</h1>
+              <p>{book[2][1]}</p>
+              {!premium && (
+                <p>
+                  {trialEnded
+                    ? "Your 7-day free trial has ended. Request Premium to keep planning."
+                    : "Free trial · " +
+                      daysLeft +
+                      (daysLeft === 1 ? " day" : " days") +
+                      " left. Print and download open after Premium is marked paid."}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+        )}
         {founder && !plans && (
           <div className="editionBar">
-            <a className="plannerCards" href={cardHref}>
-              <GalleryVerticalEnd aria-hidden="true" /> Monthly Cards
-            </a>
+            <label>
+              Page{" "}
+              <select
+                aria-label="Go to page"
+                value={p}
+                onChange={(e) => {
+                  location.hash = url(Number(e.target.value));
+                }}
+              >
+                {order.map((id, i) => (
+                  <option key={id} value={id}>
+                    {i + 1}. {id === 0 ? "Cover" : book[id][0]}
+                    {book[id].length === 1 ? " · Premium" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div className="modeSwitch" role="group" aria-label="View mode">
               <button
                 aria-pressed={!textMode}
@@ -1011,23 +1095,9 @@ export default function Planner({
                   : "Reading mode"}
               </button>
             </div>
-            <label>
-              Page{" "}
-              <select
-                aria-label="Go to page"
-                value={p}
-                onChange={(e) => {
-                  location.hash = url(Number(e.target.value));
-                }}
-              >
-                {order.map((id, i) => (
-                  <option key={id} value={id}>
-                    {i + 1}. {id === 0 ? "Cover" : book[id][0]}
-                    {book[id].length === 1 ? " · Premium" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <a className="plannerCards" href={cardHref}>
+              <GalleryVerticalEnd aria-hidden="true" /> Monthly Cards
+            </a>
           </div>
         )}
         {plans || locked ? (
@@ -1038,7 +1108,7 @@ export default function Planner({
               onClick={returnToPlanner}
             >
               <ChevronLeft aria-hidden="true" />{" "}
-              {locked ? "Back to January" : "Back to planner"}
+              {locked && !trialEnded ? "Back to January" : "Back to planner"}
             </button>
             <small>DEAR HER / ACCOUNT &amp; MEMBERSHIP</small>
             <h1>
@@ -1046,9 +1116,11 @@ export default function Planner({
                 ? "Your full year is open"
                 : pending
                   ? "Request received"
-                  : locked
-                    ? (p ? title : month) + " is in Premium"
-                    : "Account & membership"}
+                  : trialEnded
+                    ? "Your 7-day free trial has ended"
+                    : locked
+                      ? (p ? title : month) + " is in Premium"
+                      : "Account & membership"}
             </h1>
             <p>
               {pending
@@ -1060,11 +1132,12 @@ export default function Planner({
             </section>}
             <div className="split">
               <section className="paper">
-                <h3>Free</h3>
+                <h3>Free trial · 7 days</h3>
                 <p>
                   Vision board, annual priorities, faith and gratitude, a letter
                   to yourself, January’s calendar, actions, reflections and
-                  January’s monthly card.
+                  January’s monthly card. Print and download stay closed until
+                  Premium is marked paid.
                 </p>
                 <a
                   className="btn"
@@ -1086,7 +1159,8 @@ export default function Planner({
                 <p>
                   All twelve months, all twelve monthly cards, money, career,
                   wellness, relationships, travel, four colouring pages, notes
-                  and year-end review.
+                  and year-end review. Print and download the copy after we mark
+                  Premium paid.
                 </p>
                 {!premium && !pending ? (
                   <form action="/account" method="post">
@@ -1235,19 +1309,6 @@ export default function Planner({
               />
             ) : (
               <>
-                {p === 0 && (
-                  <div className="founderHomeBar">
-                    <div>
-                      <h1>
-                        {name ? "Welcome, " + name : "Dear beautiful woman"}
-                      </h1>
-                      <p>{book[2][1]}</p>
-                    </div>
-                    <a className="btn" href={url(week)}>
-                      Plan my week <ArrowRight />
-                    </a>
-                  </div>
-                )}
                 {p >= start && p <= start + 3 && (
                   <div className="row founderMonthBar">
                     <div className="tabs">
@@ -1399,23 +1460,37 @@ export default function Planner({
             <span className="footFull">Help &amp; policies</span>
             <span className="footShort">Help</span>
           </a>
-          <button onClick={download} aria-label="Export data">
-            <Download />
-            <span className="footFull">Export data</span>
-            <span className="footShort">Export</span>
-          </button>
-          <button onClick={() => window.print()} aria-label="Print page">
-            <Printer />
-            <span className="footFull">Print page</span>
-            <span className="footShort">Print</span>
-          </button>
+          {premium ? (
+            <>
+              <button onClick={download} aria-label="Export data">
+                <Download />
+                <span className="footFull">Export data</span>
+                <span className="footShort">Export</span>
+              </button>
+              <button onClick={printCopy} aria-label="Print page">
+                <Printer />
+                <span className="footFull">Print page</span>
+                <span className="footShort">Print</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => viewPlan(true)}
+              aria-label="Print after Premium"
+            >
+              <Printer />
+              <span className="footFull">Print after Premium</span>
+              <span className="footShort">Print</span>
+            </button>
+          )}
         </footer>
       </main>
       <div className="dock" inert={open}>
-        {dockItems.map(([label, n, Icon, isActive]) => (
+        {dockItems.map(([label, n, Icon, isActive, href]) => (
           <a
             key={label}
-            href={url(n)}
+            href={href}
             className={!plans && isActive ? "current" : ""}
             onClick={() => viewPlan(false)}
           >

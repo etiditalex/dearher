@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {valid} from "./records.mjs";
 import {sync} from "./actions.mjs";
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).join(".");
-export default function Backup({member,data,replace,download,book,ready,onStatus}){
+export default function Backup({member,data,replace,download,canDownload=true,book,ready,onStatus}){
   const key="dearher.2027."+member.id;
   const [enabled,enable]=useState(true),[status,setStatus]=useState(""),[remote,conflict]=useState(null),[offline,offlineSet]=useState(false);
   const say=(message)=>{setStatus(message);onStatus?.(message);};
@@ -101,8 +101,8 @@ export default function Backup({member,data,replace,download,book,ready,onStatus
   },[enabled,ready,data,remote]);
   function restore(d){
     if(!valid(d)||!Object.keys(d).length){say("Choose a valid Dear Her backup.");return;}
-    if(!confirm("Replace this planner with the selected copy? A JSON copy of your current entries will download first."))return;
-    download();
+    if(!confirm(canDownload?"Replace this planner with the selected copy? A JSON copy of your current entries will download first.":"Replace this planner with the selected copy?"))return;
+    if(canDownload)download();
     localStorage.setItem(key,JSON.stringify(d));
     mirrorCards(d);
     replace(d);say("Restored. Check your entries.");
@@ -129,7 +129,7 @@ export default function Backup({member,data,replace,download,book,ready,onStatus
       {enabled&&remote&&<div><p>Export this device’s copy before choosing. The other copy will be replaced.</p>
         <button onClick={()=>accept(remote).catch(()=>say("Cannot restore. Check storage."))}>Use cloud copy</button>
         <button onClick={()=>reconcile(true)}>Keep this device’s copy</button></div>}
-      <hr/><button onClick={download}>Download JSON backup</button>
+      <hr/>{canDownload?<button onClick={download}>Download JSON backup</button>:<p>Download the copy after Premium is marked paid in the admin dashboard.</p>}
       <label>Restore a backup<input type="file" accept=".json" onChange={async e=>{
         const f=e.target.files[0];e.target.value="";if(!f)return;
         try{if(f.size>12000000)throw Error();restore(JSON.parse(await f.text()))}catch{say("Cannot restore. Check the backup file and device storage.")}

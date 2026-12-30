@@ -251,10 +251,11 @@ export default function Landing({ printEdition, help, signedIn = false }) {
               <Join signedIn={signedIn} />
               <p>
                 Start with January, your vision board and a letter to your
-                future self.
+                future self. Free access lasts 7 days.
                 <br />
                 No card required. Premium is {formatKsh(PREMIUM_PRICE)} and
-                unlocks the full year.
+                unlocks the full year. Print and download open after Premium is
+                marked paid.
               </p>
             </div>
           </section>
@@ -271,7 +272,7 @@ export default function Landing({ printEdition, help, signedIn = false }) {
             </a>
             <div>
               <h2>Monthly Cards</h2>
-              <p>Sign up free to open January’s card. Read a verse, flip the card and write what’s on your heart.</p>
+              <p>Sign up free to open January’s card for 7 days. Read a verse, flip the card and write what’s on your heart.</p>
               <a className="join" href={signedIn ? "/cards" : "/?signup=1&cards=1"}>
                 {signedIn ? "Open Monthly Cards" : "Explore the cards"}{" "}
                 <ArrowRight aria-hidden="true" />

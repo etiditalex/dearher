@@ -20,9 +20,31 @@
 .planPill:hover,.planPill.active{background:#894758;color:white}
 .barGroup{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0}
 .barLink,.signoutBtn{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:var(--rose)}
-.shell aside{overflow:hidden}
+.shell aside{overflow-x:hidden;overflow-y:auto}
 .shell aside.open{z-index:6}
-.shell aside nav{flex:1 1 auto;min-height:0;overflow:auto;margin-bottom:12px}
+.shell aside small{margin-bottom:22px}
+.shell aside nav{flex:0 0 auto;min-height:0;overflow:visible;margin-bottom:8px}
+@media(min-width:1051px){
+.shell aside{padding-block:22px}
+.shell aside small{margin-bottom:16px}
+.shell aside nav a{padding:8px 12px;white-space:nowrap}
+.shell aside nav a small{margin-left:auto}
+.shell aside .navGroup{margin-bottom:10px}
+}
+@media(max-width:1050px){
+.shell aside.open{overflow-y:auto}
+.shell aside.open nav{flex:0 0 auto;min-height:0;overflow:visible}
+.shell aside.open .asideTools{max-height:none;overflow:visible}
+.shell aside.open .asideFoot{margin-top:8px}
+}
+.asideTools{display:grid;gap:0;flex:0 0 auto;margin:0 0 4px;padding:8px 8px 2px;border-top:1px solid #e4cfcb}
+.asideTools .navLabel{padding-inline:11px}
+.asideTools .backupBar,.asideTools .barLink,.asideTools .reminderTrigger,.asideTools>button{width:100%;justify-content:flex-start;min-height:40px;padding:6px 11px;border-radius:13px;font-size:14px;font-weight:600;color:var(--rose);text-align:left}
+.asideTools .backupBar{display:grid;gap:0;margin:0;padding:0}
+.asideTools .backupBar button{width:100%;justify-content:flex-start;min-height:40px;padding:6px 11px;border-radius:13px;text-decoration:none;font-weight:600}
+.asideTools .backupBar small{padding:0 11px 4px;letter-spacing:0;font-weight:500;color:#725857}
+.asideTools .barLink,.asideTools .reminderTrigger,.asideTools>button{display:flex;align-items:center;gap:8px}
+.asideTools .barLink:hover,.asideTools .reminderTrigger:hover,.asideTools>button:hover,.asideTools .backupBar button:hover{background:#fff}
 .asideFoot{margin-top:auto;flex:none}
 .asideFoot .motto{margin:8px 16px 4px}
 .asideSignOut{margin:12px 8px 4px;padding-top:12px;border-top:1px solid #e4cfcb}
@@ -58,12 +80,12 @@
 .inlineAlert{color:#9a2442;font-weight:600;margin:0 0 12px}
 @media(max-width:760px){.accountSettings{grid-template-columns:1fr}.planPill{padding:6px 10px;font-size:12px}}
 @media(max-width:420px){.headerRight{gap:6px}.planPill{max-width:130px;overflow:hidden;text-overflow:ellipsis}}
-@media print{.memberbar,.planPill,.backToPlanner,.sketchTools,.accountSettings,.founderHint,.founderTools,.founderMonthBar,.founderCalMeta,.founderVisionPhotos{display:none!important}.founderInput{background:transparent!important;box-shadow:none!important}.founderInput::placeholder{opacity:0!important}.founderDay{border-color:transparent!important;background:transparent!important}}
+@media print{.memberbar,.asideTools,.planPill,.backToPlanner,.sketchTools,.accountSettings,.founderHint,.founderTools,.founderMonthBar,.founderCalMeta,.founderVisionPhotos{display:none!important}.founderInput{background:transparent!important;box-shadow:none!important}.founderInput::placeholder{opacity:0!important}.founderDay{border-color:transparent!important;background:transparent!important}}
 
 /* Interactive Founder Edition overlays aligned to exact original SVG geometry */
 .founderView{width:min(100%,720px);margin:auto}
 .founderMonthBar{width:min(100%,720px);margin:0 auto 12px}
-.founderHomeBar{width:min(100%,720px);margin:0 auto 16px;padding:16px 20px;border-radius:18px;background:#f7f2eb;border:1px solid #e7ddd1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 18px}
+.founderHomeBar{width:min(100%,720px);margin:0 auto 16px;padding:16px 20px;border-radius:18px;background:#f7f2eb;border:1px solid #e7ddd1}
 .founderHomeBar h1{font:500 clamp(22px,3.2vw,30px)/1.15 Georgia,"Times New Roman",serif;color:#28483d;margin:0 0 4px}
 .founderHomeBar p{margin:0;font-size:14px;color:#5c4b4e;max-width:46ch}
 .founderHomeWellbeing{width:min(100%,720px);margin:18px auto 0}

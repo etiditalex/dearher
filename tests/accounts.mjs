@@ -10,6 +10,7 @@ import {
   db,
   edition,
 } from "../app/accounts.mjs";
+import { paidCopy, readerPlan, trialOpen } from "../app/trial.mjs";
 import book from "../app/book.json" with { type: "json" };
 process.env.DEARHER_DB = ":memory:";
 test("Register, reject duplicate and wrong login, request, approve, revoke session", async () => {
@@ -17,15 +18,16 @@ test("Register, reject duplicate and wrong login, request, approve, revoke sessi
     pw = "examplePass123";
   const t = await auth("signup", email, pw, "Reader");
   assert.equal(user(t).plan, "free");
+  assert.ok(user(t).joined);
   assert.equal(await auth("signup", email, pw, "Reader"), null);
   assert.equal(await auth("login", email, pw + "x"), null);
   request(t);
   assert.equal(user(t).plan, "pending");
-  assert.equal(edition(book, user(t).plan)[16].length, 1);
+  assert.equal(edition(book, user(t).plan, user(t).joined)[16].length, 1);
   db().prepare("UPDATE users SET plan='premium' WHERE email=?").run(email);
   request(t);
   assert.equal(user(t).plan, "premium");
-  assert.deepEqual(edition(book, user(t).plan), book);
+  assert.deepEqual(edition(book, user(t).plan, user(t).joined), book);
   logout(t);
   assert.equal(user(t), null);
   assert.equal(user(await auth("login", email, pw)).plan, "premium");
@@ -62,4 +64,28 @@ test("Profile name updates, password changes revoke other sessions, and googleLi
   assert.equal(user(s2), null);
   assert.equal(await auth("login", email, "first-secret-pass"), null);
   assert.ok(user(await auth("login", email, "brand-new-secret")));
+});
+test("Free trial lasts 7 days and print stays closed until Premium is paid", () => {
+  const now = Date.now();
+  assert.equal(trialOpen(now), true);
+  assert.equal(trialOpen(now - 6 * 86400000, now), true);
+  assert.equal(trialOpen(now - 8 * 86400000, now), false);
+  assert.equal(paidCopy("free"), false);
+  assert.equal(paidCopy("pending"), false);
+  assert.equal(paidCopy("premium"), true);
+  assert.equal(readerPlan({ plan: "free", joined: now }), "free");
+  assert.equal(
+    readerPlan({ plan: "pending", joined: now - 8 * 86400000 }),
+    "expired",
+  );
+  assert.equal(
+    readerPlan({ plan: "premium", joined: now - 8 * 86400000 }),
+    "premium",
+  );
+  const expired = edition(book, "free", now - 8 * 86400000);
+  assert.equal(expired[0].length, 1);
+  assert.equal(expired[12].length, 1);
+  assert.equal(expired[16].length, 1);
+  assert.ok(edition(book, "free", now)[12].length > 1);
+  assert.deepEqual(edition(book, "premium", now - 8 * 86400000), book);
 });

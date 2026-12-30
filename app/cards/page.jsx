@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { user } from "../storage.mjs";
+import { paidCopy, trialOpen } from "../trial.mjs";
 import { latest } from "../vault.mjs";
 import images from "./images.json";
 import text from "./text.json";
@@ -18,8 +19,9 @@ export default async function Cards({ searchParams }) {
   const n = Number((await searchParams).month);
   const month = Number.isInteger(n) && n >= 1 && n <= 12 ? n : 1;
   const index = (month - 1) * 2;
-  const premium = member.plan === "premium";
-  const unlocked = month === 1 || premium;
+  const premium = paidCopy(member.plan);
+  const trialEnded = !premium && !trialOpen(member.joined);
+  const unlocked = premium || (month === 1 && !trialEnded);
   const cloud = await latest(member.id).catch(() => ({ rev: 0, data: null }));
   const cloudData = cloud?.data || {};
   const initialNoted = {};
@@ -40,6 +42,7 @@ export default async function Cards({ searchParams }) {
         id: member.id,
         name: cloudData["1-0"] || member.name,
         plan: member.plan,
+        joined: member.joined,
         expires: member.expires,
       }}
       title={text[index][2]}

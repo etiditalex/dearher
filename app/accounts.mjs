@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
+import { trialOpen } from "./trial.mjs";
 import {
   randomBytes,
   randomUUID,
@@ -46,7 +47,7 @@ export function user(token) {
   if (!token) return null;
   const row = db()
     .prepare(
-      "SELECT id,name,email,plan,expires,google_sub FROM users JOIN sessions ON uid=id WHERE token=? AND expires>?",
+      "SELECT id,name,email,plan,joined,expires,google_sub FROM users JOIN sessions ON uid=id WHERE token=? AND expires>?",
     )
     .get(hash(token), Date.now());
   if (!row) return null;
@@ -185,11 +186,12 @@ export async function auth(mode, email, password, name = "") {
   );
   return token;
 }
-export function edition(book, plan) {
+export function edition(book, plan, joined) {
+  if (plan === "premium") return book;
+  if (plan === "expired" || !trialOpen(joined))
+    return book.map((page) => [page[0]]);
   return book.map((page, i) =>
-    plan === "premium" || i <= 6 || (i >= 12 && i <= 15) || i === 68
-      ? page
-      : [page[0]],
+    i <= 6 || (i >= 12 && i <= 15) || i === 68 ? page : [page[0]],
   );
 }
 

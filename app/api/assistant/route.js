@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { user, attempt } from "../../storage.mjs";
+import { readerPlan } from "../../trial.mjs";
 import {
   clearGuideChat,
   guideNotes,
@@ -155,7 +156,7 @@ export async function POST(req) {
   const customNotes = trainingDoc?.items || [];
   const insights = cloudPlanner?.data && extractReaderInsights(
     cloudPlanner?.data,
-    member.plan === "premium" ? "premium" : "free",
+    readerPlan(member),
     context,
   );
 

@@ -14,6 +14,7 @@ import {
   ArrowUpRight,
   UserPlus,
 } from "lucide-react";
+import { paidCopy, trialOpen } from "../trial.mjs";
 const date = (t) => new Date(t + 10800000).toISOString().slice(0, 10);
 export default function Dashboard({
   members,
@@ -233,6 +234,13 @@ export default function Dashboard({
                     <div className="dhDetails">
                       {m.plan==="pending" && <p><a href={"mailto:"+encodeURIComponent(m.email)+"?subject=Dear%20Her%202027%20Premium"}>Email payment instructions for KSh 2,499</a> · Verify payment before approval.</p>}
                       <p>Member ID · {m.id}</p>
+                      <p>
+                        {paidCopy(m.plan)
+                          ? "Paid · Premium. Print and download are open."
+                          : trialOpen(m.joined)
+                            ? "Free trial · 7 days from registration. Print and download stay closed until Premium is marked paid."
+                            : "Trial ended. Print and download stay closed until Premium is marked paid."}
+                      </p>
                       {m.plan === "pending" && (
                         <form action="/admin/session" method="post">
                           <input type="hidden" name="id" value={m.id} />

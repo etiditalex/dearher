@@ -94,20 +94,14 @@ export async function POST(req) {
         (token ? "limited" : "invalid") +
         (mode === "login" ? "&login=1" : "&signup=1"),
     );
-  if (mode === "signup" && mailEnabled()) {
+  if (mode === "signup") {
     const email = get("email");
     after(async () => {
       await readerEmail("welcome", email);
     });
   }
   await logout(old);
-  const res = redirect(
-    get("destination") === "cards"
-      ? "/cards"
-      : mode === "signup"
-        ? "/#1/0"
-        : "/",
-  );
+  const res = redirect(get("destination") === "cards" ? "/cards" : "/");
   res.cookies.set("dh_session", token, {
     httpOnly: true,
     sameSite: "lax",

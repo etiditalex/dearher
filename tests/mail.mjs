@@ -35,6 +35,8 @@ test("Resend welcome and recovery use a single recipient and expiring reader cod
   assert.equal(calls[0].body.from, "Dear Her <hello@dearher.africa>");
   assert.deepEqual(calls[0].body.to, [email]);
   assert.match(calls[0].body.html, /Open my planner/);
+  assert.match(calls[0].body.html, /7-day free trial/);
+  assert.match(calls[0].body.text, /marked paid/);
   for (let i = 0; i < 3; i++) assert.ok(await readerEmail("recovery", email));
   assert.equal(await readerEmail("recovery", email), false);
   assert.equal(calls.length, 4);
