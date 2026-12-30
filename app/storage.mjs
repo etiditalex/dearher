@@ -1,3 +1,5 @@
+import { mailEnabled } from "./delivery.mjs";
+import { notifyApproval } from "./premium.mjs";
 import * as local from "./accounts.mjs";
 import {
   createHash,
@@ -323,6 +325,24 @@ export async function overview() {
   };
 }
 export async function review(id, decision, staff) {
+  const changed = await applyReview(id, decision, staff);
+  if (changed !== true || decision !== "premium" || !mailEnabled()) return changed;
+
+  // Read the recipient from the approved record, never from the submitted form.
+  // An email failure must not undo a committed membership decision.
+  try {
+    const member = cloud()
+      ? (await api("dh_users?select=email,name&id=eq." + encodeURIComponent(id) + "&plan=eq.premium&limit=1"))[0]
+      : local.db().prepare("SELECT email,name FROM users WHERE id=? AND plan='premium'").get(id);
+    if (!(await notifyApproval(id, member)))
+      console.error("Premium approved but notification was not accepted");
+  } catch {
+    console.error("Premium approved but notification could not be completed");
+  }
+  return true;
+}
+
+async function applyReview(id, decision, staff) {
   if (!["free", "premium"].includes(decision)) return false;
   if (cloud())
     return api("rpc/dh_review", "POST", { member_id: id, decision, staff });
