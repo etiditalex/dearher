@@ -7,7 +7,7 @@ export default function Backup({member,data,replace,download,book,ready,onStatus
   const key="dearher.2027."+member.id;
   const [enabled,enable]=useState(true),[status,setStatus]=useState(""),[remote,conflict]=useState(null),[offline,offlineSet]=useState(false);
   const say=(message)=>{setStatus(message);onStatus?.(message);};
-  const now=useRef(data), busy=useRef(false), dialog=useRef(null), justAccepted=useRef(false), firstRun=useRef(true);
+  const now=useRef(data), busy=useRef(false), retry=useRef(null), dialog=useRef(null), justAccepted=useRef(false), firstRun=useRef(true);
   now.current=data;
   const syncAllowed=()=>localStorage.getItem(key+".sync")!=="no";
   function mirrorCards(copyData){
@@ -36,7 +36,8 @@ export default function Backup({member,data,replace,download,book,ready,onStatus
   }
   async function reconcile(force=false){
     if(!navigator.onLine){say("Offline · saved on this browser");return;}
-    if(busy.current||!ready||!enabled||(!force&&remote))return;
+    if(!ready||!enabled||(!force&&remote))return;
+    if(busy.current){if(!force)retry.current=()=>reconcile();return;}
     busy.current=true;
     try{
       const snapshot=now.current;
@@ -67,7 +68,7 @@ export default function Backup({member,data,replace,download,book,ready,onStatus
       localStorage.setItem(key+".base",JSON.stringify({rev:result.rev,hash}));
       conflict(null);say(now.current===snapshot?"Saved to cloud":"Changes pending");
     }catch{say("Sync paused. Saved on this browser.");}
-    finally{busy.current=false;}
+    finally{busy.current=false;const next=retry.current;retry.current=null;next?.();}
   }
   useEffect(()=>{
     try{
@@ -91,7 +92,7 @@ export default function Backup({member,data,replace,download,book,ready,onStatus
     window.addEventListener("focus",run);
     document.addEventListener("visibilitychange",flush);
     return ()=>{
-      clearTimeout(timer);clearInterval(poll);
+      retry.current=null;clearTimeout(timer);clearInterval(poll);
       window.removeEventListener("offline",run);
       window.removeEventListener("online",run);
       window.removeEventListener("focus",run);

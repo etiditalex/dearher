@@ -1052,9 +1052,12 @@ export default function Planner({
             </h1>
             <p>
               {pending
-                ? "Watch your email for payment details for Premium at KSh 2,499. Keep using Free until payment is verified, then refresh or choose Check access."
+                ? "Your request is with the Dear Her team. We will email payment instructions to your account address. After we verify your KSh 2,499 payment, choose Check access."
                 : member.email}
             </p>
+            {pending && <section className="paper">
+              <p>Already paid? Please do not pay twice. <a href="/?help=1#help">Contact Dear Her</a></p>
+            </section>}
             <div className="split">
               <section className="paper">
                 <h3>Free</h3>
@@ -1090,9 +1093,7 @@ export default function Planner({
                     <input type="hidden" name="mode" value="upgrade" />
                     <button className="btn">Request Premium →</button>
                     <p>
-                      Premium is KSh 2,499. We email payment details to your
-                      account email. Access opens after staff verify payment. No
-                      online charge.
+                      Premium is KSh 2,499. The Dear Her team will email payment instructions and activate Premium after verifying your payment. No charge is made when you request access.
                     </p>
                   </form>
                 ) : premium ? (
@@ -1210,8 +1211,8 @@ export default function Planner({
                     </details>
                   )}
                   <div className="accountSignOut">
-                    <p>End this session on this device.</p>
-                    <SignOut />
+                    <p>Signing out normally keeps entries and photos in this browser. On a shared device, close other planner tabs and clear your synced copy below.</p>
+                    <SignOut reader={member.id} />
                   </div>
                 </section>
               </div>
