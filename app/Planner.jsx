@@ -26,6 +26,7 @@ import {
   Flower2,
   Undo2,
   Eraser,
+  Eye,
 } from "lucide-react";
 
 import { calendar, months, route } from "./planner.mjs";
@@ -715,6 +716,9 @@ export default function Planner({
       "Start",
       [
         ["Home", 0, House, p === 0],
+        sample
+          ? ["My planner", "/", Eye, false]
+          : ["Filled 2027 sample", "/sample", Eye, false],
         ["My vision", 4, Images, p === 4],
         ["Year at a glance", 5, CalendarDays, p === 5],
         ["Life areas", 6, Leaf, p >= 6 && p <= 11],
@@ -902,7 +906,16 @@ export default function Planner({
             <div className="navGroup" key={group}>
               <span className="navLabel">{group}</span>
               {items.map(([label, n, Icon, isActive]) =>
-                n === null ? (
+                typeof n === "string" ? (
+                  <a
+                    key={label}
+                    href={n}
+                    onClick={() => toggle(false)}
+                  >
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </a>
+                ) : n === null ? (
                   <a
                     key="monthly-cards"
                     href={cardHref}

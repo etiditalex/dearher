@@ -23,6 +23,7 @@ import {
   Printer,
   Star,
   Undo2,
+  Eye,
   X,
 } from "lucide-react";
 import { months as monthPages } from "../planner.mjs";
@@ -542,6 +543,9 @@ export default function Deck({
       "Start",
       [
         ["Home", plannerUrl(0), House, false, false],
+        sample
+          ? ["My planner", "/", Eye, false, false]
+          : ["Filled 2027 sample", "/sample", Eye, false, false],
         ["My vision", plannerUrl(4), Images, false, false],
         ["Year at a glance", plannerUrl(5), CalendarDays, false, false],
         ["Life areas", plannerUrl(6), Leaf, false, false],
