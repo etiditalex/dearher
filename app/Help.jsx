@@ -21,6 +21,7 @@ export default function Help({ defaultEmail = "", signedIn = false }){
       <div><h3>Premium · {formatKsh(PREMIUM_PRICE)}</h3><p>Open all twelve months, cards, life areas and the year-end review. Sign in, choose Explore Premium and request access. Payment details are shared privately. After we mark Premium paid, you can print and download your copy.</p><a href={signedIn ? "/?plans=1" : "/?login=1"}>{signedIn ? "Explore Premium →" : "Sign in →"}</a></div>
       <div><h3>Print · {formatKsh(PRINT_PRICE)}</h3><p>A personalised 2027 planner with monthly cards. Delivery quoted separately.</p><a href="#print">Order a copy →</a></div>
     </div>
+    <p className="sampleLead">Want to see a finished year first? <a href="/sample">Open the filled 2027 sample</a>. It is read only and stays separate from your own planner.</p>
     <h2>From the founder</h2>
     <p>Esther Kibandi created Dear Her to give women a place to pray, plan and reflect. Start with one question from the planner.</p>
     <blockquote>What do I give myself permission to do?</blockquote>

@@ -70,6 +70,7 @@ function FounderInteractive({
   remind,
   photo,
   photoError,
+  sample = false,
 }) {
   const svg = founder.pages[p];
   const layout = founderLayout(svg, book[p], p, founder.viewBox);
@@ -80,7 +81,7 @@ function FounderInteractive({
     [history, setHistory] = useState([]);
   const [phoneWrite, setPhoneWrite] = useState(null);
   const openPhoneWrite = (event, key, label) => {
-    if (!isPhoneWrite()) return;
+    if (sample || !isPhoneWrite()) return;
     event.preventDefault();
     event.currentTarget?.blur?.();
     setPhoneWrite({ key, label });
@@ -247,6 +248,7 @@ function FounderInteractive({
                 aria-label={f.label}
                 placeholder="Write here…"
                 value={data[k] || ""}
+                readOnly={sample}
                 onChange={(e) => set(k, e.target.value)}
                 onPointerDown={(e) => openPhoneWrite(e, k, f.label)}
                 onFocus={(e) => openPhoneWrite(e, k, f.label)}
@@ -278,7 +280,7 @@ function FounderInteractive({
                   <input
                     type="checkbox"
                     aria-label={"Complete week " + (box.i + 1)}
-                    disabled={!data[k]?.trim()}
+                    disabled={sample || !data[k]?.trim()}
                     checked={checked}
                     onChange={(e) => set(k + "done", e.target.checked)}
                   />
@@ -294,6 +296,7 @@ function FounderInteractive({
                   aria-label={box.label}
                   placeholder="Add this week’s main action…"
                   value={data[k] || ""}
+                  readOnly={sample}
                   onChange={(e) => set(k, e.target.value)}
                   onPointerDown={(e) => openPhoneWrite(e, k, box.label)}
                   onFocus={(e) => openPhoneWrite(e, k, box.label)}
@@ -349,6 +352,7 @@ function FounderInteractive({
                   <span>
                     {day} {month}
                   </span>
+                  {!sample && (
                   <button
                     type="button"
                     onClick={() =>
@@ -363,12 +367,14 @@ function FounderInteractive({
                   >
                     <Bell aria-hidden="true" /> Remind
                   </button>
+                  )}
                 </div>
                 <textarea
                   className="founderInput"
                   aria-label={`Dates to remember for ${day} ${month}`}
                   placeholder={`Write notes for ${day} ${month}…`}
                   value={data[p + "date" + day] || ""}
+                  readOnly={sample}
                   onChange={(e) => set(p + "date" + day, e.target.value)}
                   onPointerDown={(e) =>
                     openPhoneWrite(
@@ -403,7 +409,7 @@ function FounderInteractive({
             height="900"
             className="founderCanvas"
             aria-label={"Colouring canvas for " + title}
-            onPointerDown={(e) => draw(e, true)}
+            onPointerDown={(e) => !sample && draw(e, true)}
             onPointerMove={(e) => draw(e, false)}
             onLostPointerCapture={(e) =>
               set("art" + p, e.currentTarget.toDataURL())
@@ -436,6 +442,7 @@ function FounderInteractive({
                   <img alt="" src={data[k] || "/image" + art[i] + ".png"} />
                   <strong>{label}</strong>
                   <div className="founderPhotoActions">
+                    {!sample && (
                     <label className="upload">
                       <Plus size={15} />
                       {data[k] ? "Change" : "Add"}
@@ -445,7 +452,8 @@ function FounderInteractive({
                         onChange={(e) => photo(e, k)}
                       />
                     </label>
-                    {data[k] && (
+                    )}
+                    {data[k] && !sample && (
                       <button
                         type="button"
                         className="toolChip"
@@ -483,6 +491,7 @@ export default function Planner({
   changePassword,
   googleLink,
   founder,
+  sample = false,
 }) {
   const [textMode, mode] = useState(false),
     [focus, setFocus] = useState(false);
@@ -540,6 +549,7 @@ export default function Planner({
   }, [open]);
 
   useEffect(() => {
+    if (sample) return;
     const expire = () => {
       if (Date.now() >= member.expires) {
         try {
@@ -563,7 +573,7 @@ export default function Planner({
       channel?.close();
       window.removeEventListener("pageshow", restore);
     };
-  }, [member.expires]);
+  }, [member.expires, sample]);
 
   useEffect(() => {
     function pull(e) {
@@ -595,6 +605,16 @@ export default function Planner({
     window.addEventListener("hashchange", load);
     let cancelled = false;
     (async () => {
+      if (sample) {
+        const saved = initialCloud?.data || {};
+        if (!cancelled) {
+          setData(saved);
+          if (saved["1-0"]) setProfileName(saved["1-0"]);
+          init(true);
+          report("Sample copy · read only");
+        }
+        return;
+      }
       try {
         const cards = {};
         for (let i = 1; i <= 12; i++) {
@@ -652,7 +672,7 @@ export default function Planner({
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || sample) return;
     try {
       localStorage.setItem(key, JSON.stringify(data));
       for (let i = 1; i <= 12; i++) {
@@ -671,9 +691,12 @@ export default function Planner({
     } catch {
       report("Storage full · export before leaving");
     }
-  }, [data, ready]);
+  }, [data, ready, sample]);
 
-  const set = (k, v) => setData((old) => ({ ...old, [k]: v }));
+  const set = (k, v) => {
+    if (sample) return;
+    setData((old) => ({ ...old, [k]: v }));
+  };
   const start = months[m],
     month = book[start][0].split(" ")[0],
     [title, subtitle, ...fields] = book[p],
@@ -682,7 +705,9 @@ export default function Planner({
   const position = order.indexOf(p);
   const last = position === order.length - 1;
   const locked = book[p].length === 1;
-  const cardHref = "/cards?month=" + (premium ? m + 1 : 1);
+  const cardHref =
+    (sample ? "/sample/cards?month=" : "/cards?month=") +
+    (premium ? m + 1 : 1);
   const url = (n, j = m) => "#" + n + "/" + j;
 
   const navGroups = [
@@ -906,6 +931,11 @@ export default function Planner({
         </nav>
         <div className="asideTools">
           <span className="navLabel">Planner tools</span>
+          {sample ? (
+            <a className="barLink" href="/?signup=1" onClick={() => toggle(false)}>
+              Start my own planner
+            </a>
+          ) : (
           <Backup
             member={member}
             data={data}
@@ -916,6 +946,8 @@ export default function Planner({
             canDownload={premium}
             onStatus={report}
           />
+          )}
+          {!sample && (
           <button
             type="button"
             className="reminderTrigger"
@@ -926,6 +958,7 @@ export default function Planner({
           >
             <Bell aria-hidden="true" /> Reminders
           </button>
+          )}
           <a
             className="barLink"
             href="/?print=1#print"
@@ -942,9 +975,11 @@ export default function Planner({
           </a>
           {premium ? (
             <>
+              {!sample && (
               <button type="button" onClick={download}>
                 <Download aria-hidden="true" /> Export data
               </button>
+              )}
               <button type="button" onClick={printCopy}>
                 <Printer aria-hidden="true" /> Print page
               </button>
@@ -970,7 +1005,13 @@ export default function Planner({
             and growth.
           </a>
           <div className="asideSignOut">
+            {sample ? (
+              <a className="barLink" href="/?signup=1">
+                Start my planner
+              </a>
+            ) : (
             <SignOut />
+            )}
           </div>
         </div>
       </aside>
@@ -1011,18 +1052,24 @@ export default function Planner({
           </a>
           <small>2027　 /　 INTENTIONAL LIVING</small>
           <div className="headerRight">
+            {sample ? (
+              <a className="planPill" href="/?signup=1">
+                Sample copy
+              </a>
+            ) : (
             <button
               className={"planPill" + (plans ? " active" : "")}
               onClick={() => viewPlan(!plans)}
             >
               {premium
-                ? "Premium"
-                : pending
-                  ? "Request pending"
-                  : trialEnded
-                    ? "Trial ended · Upgrade ↗"
-                    : "Free trial · Upgrade ↗"}
+                  ? "Premium"
+                  : pending
+                    ? "Request pending"
+                    : trialEnded
+                      ? "Trial ended · Upgrade ↗"
+                      : "Free trial · Upgrade ↗"}
             </button>
+            )}
             <a
               className="profile"
               aria-label="My planner profile"
@@ -1039,6 +1086,13 @@ export default function Planner({
             <div>
               <h1>{name ? "Welcome, " + name : "Dear beautiful woman"}</h1>
               <p>{book[2][1]}</p>
+              {sample && (
+                <p className="sampleNote">
+                  This is a filled sample of 2027. Every month, card and
+                  reflection is written. Your own planner stays private.{" "}
+                  <a href="/?signup=1">Start my planner</a>
+                </p>
+              )}
               {!premium && (
                 <p>
                   {trialEnded
@@ -1185,7 +1239,7 @@ export default function Planner({
                 )}
               </section>
             </div>
-            {plans && (
+            {plans && !sample && (
               <div className="accountSettings">
                 <section className="paper">
                   <h3>Profile details</h3>
@@ -1423,6 +1477,7 @@ export default function Planner({
                   remind={remind}
                   photo={photo}
                   photoError={photoError}
+                  sample={sample}
                 />
                 {p === 0 && (
                   <div className="founderHomeWellbeing">
@@ -1434,6 +1489,7 @@ export default function Planner({
                       calendar={calendar}
                       book={book}
                       start={start}
+                      sample={sample}
                     />
                   </div>
                 )}
@@ -1462,11 +1518,13 @@ export default function Planner({
           </a>
           {premium ? (
             <>
+              {!sample && (
               <button onClick={download} aria-label="Export data">
                 <Download />
                 <span className="footFull">Export data</span>
                 <span className="footShort">Export</span>
               </button>
+              )}
               <button onClick={printCopy} aria-label="Print page">
                 <Printer />
                 <span className="footFull">Print page</span>
@@ -1502,7 +1560,7 @@ export default function Planner({
       <Assistant
         draftFields={!plans && !locked && p > 0 && p !== 68 && fields[0] !== "Mon" ? fields : []}
         onInsertDraft={(index, text) => {
-          if (locked || plans || !fields[index] || !text.trim()) return;
+          if (sample || locked || plans || !fields[index] || !text.trim()) return;
           const key = p + "-" + index;
           setData(old => old[key]?.trim() ? old : { ...old, [key]: text.trim() });
         }}

@@ -80,6 +80,7 @@ export default function Landing({ printEdition, help, signedIn = false }) {
                 growth.
               </p>
               <Join signedIn={signedIn} />
+              <a className="paperLink" href="/sample">See a filled 2027 sample →</a>
               <a className="paperLink" href="#print">Order a physical copy ↓</a>
             </div>
             <div className="still">
@@ -294,6 +295,7 @@ export default function Landing({ printEdition, help, signedIn = false }) {
             <a href="#daily">Daily tools</a>
             <a href="#reflect">Reflections</a>
             <a href="#year">2027 collection</a>
+            <a href="/sample">Filled 2027 sample</a>
           </div>
           <div>
             <strong>Membership</strong>

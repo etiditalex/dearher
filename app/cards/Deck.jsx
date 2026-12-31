@@ -63,11 +63,12 @@ function InteractiveCardBack({
   erasing,
   reader,
   inputId,
+  sample = false,
 }) {
   const canvasRef = useRef(null);
   const [phoneWrite, setPhoneWrite] = useState(false);
   const openPhoneWrite = (event) => {
-    if (!isPhoneWrite()) return;
+    if (sample || !isPhoneWrite()) return;
     event.preventDefault();
     event.currentTarget?.blur?.();
     setPhoneWrite(true);
@@ -94,7 +95,7 @@ function InteractiveCardBack({
   }, [art]);
 
   function draw(e, startStroke) {
-    if (!reader) return;
+    if (!reader || sample) return;
     const c = e.currentTarget;
     const r = c.getBoundingClientRect();
     const ctx = c.getContext("2d");
@@ -119,7 +120,7 @@ function InteractiveCardBack({
   }
 
   function finishStroke(e) {
-    if (!reader) return;
+    if (!reader || sample) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
@@ -153,6 +154,7 @@ function InteractiveCardBack({
           aria-label={prompt}
           placeholder="Write your thoughts…"
           value={note}
+          readOnly={sample}
           onChange={onNote}
           onPointerDown={openPhoneWrite}
           onFocus={openPhoneWrite}
@@ -189,6 +191,7 @@ export default function Deck({
   initialNote = "",
   initialArt = "",
   initialNoted = {},
+  sample = false,
 }) {
   const [openMenu, toggle] = useState(false);
   const [noted, setNoted] = useState(initialNoted);
@@ -206,7 +209,11 @@ export default function Deck({
   const [note, write] = useState(initialNote);
   const [art, setArt] = useState(initialArt);
   const [status, report] = useState(
-    initialNote || initialArt ? "Saved to cloud" : "Cloud sync ready",
+    sample
+      ? "Sample copy · read only"
+      : initialNote || initialArt
+        ? "Saved to cloud"
+        : "Cloud sync ready",
   );
   const [color, pick] = useState(CARD_PALETTE[0][0]);
   const [brush, setBrush] = useState(CARD_BRUSHES[1][0]);
@@ -245,7 +252,10 @@ export default function Deck({
     window.print();
   };
   const start = monthPages[m];
-  const plannerUrl = (n, j = m) => "/#" + n + "/" + j;
+  const plannerUrl = (n, j = m) =>
+    (sample ? "/sample#" : "/#") + n + "/" + j;
+  const cardsUrl = (n) =>
+    (sample ? "/sample/cards?month=" : "/cards?month=") + n;
   const firstName = profileName?.trim().split(/\s+/)[0];
 
   async function mirrorPlannerCache(patch, rev) {
@@ -349,7 +359,7 @@ export default function Deck({
   }, [openMenu]);
 
   useEffect(() => {
-    if (!member?.expires) return;
+    if (sample || !member?.expires) return;
     const expire = () => {
       if (Date.now() >= member.expires) {
         try {
@@ -368,11 +378,18 @@ export default function Deck({
       clearInterval(timer);
       channel?.close();
     };
-  }, [member?.expires]);
+  }, [member?.expires, sample]);
 
   useEffect(() => {
     setHistory([]);
     if (!reader) return;
+    if (sample) {
+      write(initialNote);
+      setArt(initialArt);
+      setNoted(initialNoted);
+      report("Sample copy · read only");
+      return;
+    }
     try {
       const savedPlanner = JSON.parse(localStorage.getItem(plannerKey) || "{}");
       if (savedPlanner["1-0"]?.trim()) setProfileName(savedPlanner["1-0"]);
@@ -438,9 +455,10 @@ export default function Deck({
       document.removeEventListener("visibilitychange", onHidden);
       window.removeEventListener("online", onOnline);
     };
-  }, [reader, plannerKey, prefix, artPrefix, key, artKey, open, initialNote, initialArt]);
+  }, [reader, plannerKey, prefix, artPrefix, key, artKey, open, initialNote, initialArt, sample, initialNoted]);
 
   useEffect(() => {
+    if (sample) return;
     const refresh = (e) => {
       if (e.key === key) write(e.newValue || "");
       if (e.key === artKey) setArt(e.newValue || "");
@@ -468,9 +486,10 @@ export default function Deck({
     };
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
-  }, [key, artKey, prefix, artPrefix]);
+  }, [key, artKey, prefix, artPrefix, sample]);
 
   function saveNote(e) {
+    if (sample) return;
     const value = e.target.value;
     write(value);
     setNoted((old) => ({ ...old, [month]: Boolean(value.trim() || art) }));
@@ -483,6 +502,7 @@ export default function Deck({
   }
 
   function persistArt(nextArt) {
+    if (sample) return;
     setArt(nextArt);
     setNoted((old) => ({ ...old, [month]: Boolean(note.trim() || nextArt) }));
     try {
@@ -532,7 +552,7 @@ export default function Deck({
       [
         ["Monthly planner", plannerUrl(start), BookOpen, false, false],
         ["Reflections", plannerUrl(start + 3), PenLine, false, false],
-        ["Monthly Cards", "/cards?month=" + month, GalleryVerticalEnd, true, false],
+        ["Monthly Cards", cardsUrl(month), GalleryVerticalEnd, true, false],
         ["Colouring pages", plannerUrl(24), Palette, false, !premium],
       ],
     ],
@@ -551,14 +571,14 @@ export default function Deck({
     ["Home", plannerUrl(0), House, false],
     ["Vision", plannerUrl(4), Images, false],
     ["Planner", plannerUrl(start), BookOpen, false],
-    ["Cards", "/cards?month=" + month, GalleryVerticalEnd, true],
+    ["Cards", cardsUrl(month), GalleryVerticalEnd, true],
     ["Journal", plannerUrl(start + 3), PenLine, false],
   ];
 
   const showFront = view === "spread" || view === "front";
   const showBack = view === "spread" || view === "back";
 
-  const colourToolbar = open && reader && (
+  const colourToolbar = open && reader && !sample && (
     <div className="mcSketchTools">
       <div className="mcSketchGroup" role="group" aria-label="Colours">
         {CARD_PALETTE.map(([c, label]) => (
@@ -667,7 +687,11 @@ export default function Deck({
         </nav>
         <div className="asideTools">
           <span className="navLabel">Card tools</span>
-          <a className="barLink" href="/" onClick={() => toggle(false)}>
+          <a
+            className="barLink"
+            href={sample ? plannerUrl(0) : "/"}
+            onClick={() => toggle(false)}
+          >
             ← Back to planner
           </a>
           <a
@@ -702,7 +726,13 @@ export default function Deck({
             and growth.
           </a>
           <div className="asideSignOut">
-            <SignOut />
+            {sample ? (
+              <a className="asideSignOutBtn" href="/?signup=1">
+                Start my planner
+              </a>
+            ) : (
+              <SignOut />
+            )}
           </div>
         </div>
       </aside>
@@ -725,7 +755,9 @@ export default function Deck({
           <small>2027　 /　 MONTHLY CARDS</small>
           <div className="headerRight">
             <a className="planPill" href="/?plans=1">
-              {paid
+              {sample
+                ? "Sample copy"
+                : paid
                 ? "Premium"
                 : pending
                   ? "Request pending"
@@ -758,7 +790,7 @@ export default function Deck({
           <nav className="mcMonthBar" aria-label="Choose a month">
             <a
               className={"mcStep" + (month <= 1 ? " isDisabled" : "")}
-              href={"/cards?month=" + Math.max(1, month - 1)}
+              href={cardsUrl(Math.max(1, month - 1))}
               aria-label="Previous month"
               aria-disabled={month <= 1 || undefined}
             >
@@ -768,7 +800,7 @@ export default function Deck({
               {months.map((name, i) => (
                 <a
                   key={name}
-                  href={"/cards?month=" + (i + 1)}
+                  href={cardsUrl(i + 1)}
                   className={
                     (noted[i + 1] ? "mcNoted " : "") +
                     ((!premium && i) || trialEnded ? "mcPro" : "")
@@ -784,7 +816,7 @@ export default function Deck({
             </div>
             <a
               className={"mcStep" + (month >= 12 ? " isDisabled" : "")}
-              href={"/cards?month=" + Math.min(12, month + 1)}
+              href={cardsUrl(Math.min(12, month + 1))}
               aria-label="Next month"
               aria-disabled={month >= 12 || undefined}
             >
@@ -792,6 +824,12 @@ export default function Deck({
             </a>
           </nav>
 
+          {sample && (
+            <p className="mcTierNote">
+              Sample copy · a full year of notes, read only.{" "}
+              <a href="/?signup=1">Start my planner</a>
+            </p>
+          )}
           {!paid && (
             <p className="mcTierNote">
               {trialEnded
@@ -918,6 +956,7 @@ export default function Deck({
                       art={art}
                       onCommitArt={persistArt}
                       onStartStroke={pushHistory}
+                      sample={sample}
                       color={color}
                       brush={brush}
                       erasing={erasing}
@@ -985,6 +1024,7 @@ export default function Deck({
                       art={art}
                       onCommitArt={persistArt}
                       onStartStroke={pushHistory}
+                      sample={sample}
                       color={color}
                       brush={brush}
                       erasing={erasing}
@@ -1008,7 +1048,7 @@ export default function Deck({
                   View Premium
                 </a>
                 {!trialEnded && (
-                  <a className="mcReturnLink" href="/cards">
+                  <a className="mcReturnLink" href={cardsUrl(1)}>
                     Return to January
                   </a>
                 )}

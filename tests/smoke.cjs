@@ -75,7 +75,8 @@ async function call(
   assert.equal(res.statusCode, status || (mode && !googlePost ? 303 : 200));
   if (!mode && !status) {
     assert.ok(html.includes(expected), expected);
-    assert.equal(html.includes("My financial action plan"), expected === "My financial action plan");
+    if (path !== "/sample" && path !== "/sample/cards")
+      assert.equal(html.includes("My financial action plan"), expected === "My financial action plan");
     if (expected === "Inside your planner") {
       assert.ok(
         html.includes('href="/?signup=1"') && html.includes('href="/?login=1"'),
@@ -150,6 +151,8 @@ const timeout = setTimeout(() => process.exit(1), 30000);
 (async () => {
   await app.prepare();
   await call();
+  await call("", "", "Amina Wanjiku", "/sample");
+  await call("", "", "I am ready to begin with one savings transfer", "/sample/cards");
   await call("", "", "Create free account", "/?signup=1");
   await call("", "", "Log In", "/?login=1");
   await call("", "", "name=\"destination\" value=\"cards\"", "/?signup=1&cards=1");
